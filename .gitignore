@@ -22,3 +22,9 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# envirenmentl file
+.env
+
+#documents
+private_doc

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BrainBlitz · Results</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <header class="topbar"><span class="brand">🧠 BrainBlitz</span></header>
+  <main>
+    <p id="state" class="center muted" role="status">Loading results…</p>
+
+    <div id="content" hidden>
+      <p id="subtitle" class="center muted"></p>
+
+      <section id="winner" class="winner" hidden>
+        <h1 id="winner-title"></h1>
+        <p id="winner-sub"></p>
+      </section>
+      <p id="loser" class="loser" hidden></p>
+
+      <div id="teams" class="teams" hidden></div>
+
+      <h2 class="section" id="awards-h">Awards</h2>
+      <div id="awards" class="awards"></div>
+
+      <h2 class="section">Final standings</h2>
+      <div class="card table-wrap">
+        <table>
+          <thead>
+            <tr><th>#</th><th>Player</th><th id="th-team">Team</th><th class="num">Score</th><th class="num">Correct</th><th class="num">Accuracy</th><th class="num">Avg time</th></tr>
+          </thead>
+          <tbody id="standings"></tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+  <script src="/static/results.js"></script>
+</body>
+</html>

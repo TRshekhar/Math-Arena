@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Join the contest · BrainBlitz</title>
+  <link rel="stylesheet" href="/static/join.css">
+</head>
+<body>
+  <!-- Arena bar: timer in the centre, both team scores on the sides. Tap a score for the leaderboard. -->
+  <div id="arena-top" class="arena-top" hidden>
+    <button id="score-1" type="button" class="score s1" aria-label="Show leaderboard"><span id="score-1-name" class="s-name">Team 1</span><span id="score-1-val" class="s-val">0</span></button>
+    <div id="q-timer" class="clock" role="timer" aria-live="off">0</div>
+    <button id="score-2" type="button" class="score s2" aria-label="Show leaderboard"><span id="score-2-name" class="s-name">Team 2</span><span id="score-2-val" class="s-val">0</span></button>
+    <button id="hand-btn" type="button" class="hand-btn" aria-label="Raise your hand" title="Raise your hand">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 11V5.5a1.5 1.5 0 013 0V10h1V4.5a1.5 1.5 0 013 0V10h1V6.5a1.5 1.5 0 013 0V15c0 4-3 7-7 7-3 0-5-1.5-6.5-4L4 13.5a1.5 1.5 0 012.3-1.9L9 14z"/></svg>
+    </button>
+  </div>
+
+  <dialog id="hand-dialog" class="board-dialog" aria-labelledby="hand-title">
+    <div class="board-head"><h2 id="hand-title">Raise your hand</h2><button id="hand-close" type="button" class="ghost">Close</button></div>
+    <form id="hand-form" class="hand-form">
+      <p id="hand-info" class="muted">The organiser will see your name and message.</p>
+      <div id="hand-reasons" class="reasons">
+        <button type="button" class="chip-btn" data-reason="I cannot see the question">Can't see the question</button>
+        <button type="button" class="chip-btn" data-reason="Technical problem">Technical problem</button>
+        <button type="button" class="chip-btn" data-reason="I need a clarification">Need clarification</button>
+        <button type="button" class="chip-btn" data-reason="Something else">Something else</button>
+      </div>
+      <input id="hand-message" type="text" maxlength="140" placeholder="Add a short message (optional)" autocomplete="off">
+      <p id="hand-error" class="alert" role="alert" hidden></p>
+      <button id="hand-send" type="submit" class="primary">Raise hand</button>
+      <button id="hand-lower" type="button" class="ghost" hidden>Lower hand</button>
+    </form>
+  </dialog>
+  <header class="top">
+    <span class="logo" aria-hidden="true">⚡</span>
+    <div>
+      <p class="kicker">BRAINBLITZ</p>
+      <p id="contest-title" class="contest-title">Contest</p>
+    </div>
+    <span id="team-badge" class="team-badge" hidden></span>
+  </header>
+
+  <main>
+    <!-- Join form -->
+    <section id="view-join" class="view" hidden>
+      <h1>Join the contest</h1>
+      <p id="join-sub" class="muted">Enter your name and the PIN from the organiser.</p>
+
+      <div id="alert" class="alert" role="alert" hidden></div>
+
+      <form id="join-form" novalidate autocomplete="off">
+        <fieldset id="team-choice" class="team-choice" hidden>
+          <legend>Pick your team</legend>
+          <label class="team-option t1"><input type="radio" name="team" value="1"><span id="team1-name">Team 1</span></label>
+          <label class="team-option t2"><input type="radio" name="team" value="2"><span id="team2-name">Team 2</span></label>
+        </fieldset>
+
+        <label for="name">Your name</label>
+        <input id="name" name="name" type="text" inputmode="text" autocapitalize="words" autocorrect="off" spellcheck="false" maxlength="24" aria-describedby="name-help">
+        <p id="name-help" class="help">Letters, numbers and spaces, 2 to 24 characters.</p>
+
+        <label for="pin">PIN</label>
+        <input id="pin" name="pin" type="password" inputmode="text" autocomplete="off" maxlength="32">
+
+        <button id="join-button" type="submit" class="primary">Join</button>
+      </form>
+    </section>
+
+    <!-- Waiting for the organiser -->
+    <section id="view-wait" class="view" hidden>
+      <div class="spinner" aria-hidden="true"></div>
+      <h1>Waiting for the organiser</h1>
+      <p class="muted">You will be let in shortly. Keep this page open.</p>
+    </section>
+
+    <!-- Lobby -->
+    <section id="view-lobby" class="view" hidden>
+      <p class="chip ok">You are in</p>
+      <h1 id="lobby-name">Player</h1>
+      <p id="lobby-team" class="muted"></p>
+      <p class="muted">The contest starts when the organiser presses start.</p>
+      <button id="hand-btn-lobby" type="button" class="ghost hand-lobby">✋ Raise hand</button>
+      <button id="leave-button" type="button" class="ghost">Leave</button>
+    </section>
+
+    <!-- Intro: the same Blue vs Red screen the organiser sees -->
+    <section id="view-intro" class="view intro" hidden>
+      <div class="intro-bg"></div>
+      <div class="intro-grid">
+        <div class="intro-side left">
+          <p class="intro-label">TEAM 1</p>
+          <h2 id="intro-name-1" class="intro-name">Team 1</h2>
+          <ul id="intro-list-1" class="intro-list"></ul>
+        </div>
+        <div class="intro-vs">VS</div>
+        <div class="intro-side right">
+          <p class="intro-label">TEAM 2</p>
+          <h2 id="intro-name-2" class="intro-name">Team 2</h2>
+          <ul id="intro-list-2" class="intro-list"></ul>
+        </div>
+      </div>
+      <p class="intro-foot">The battle is about to begin…</p>
+    </section>
+
+    <!-- Countdown -->
+    <section id="view-countdown" class="view center" hidden>
+      <p id="countdown-label" class="kicker">GET READY</p>
+      <p id="countdown-number" class="big-number">3</p>
+      <p id="countdown-question" class="muted"></p>
+    </section>
+
+    <!-- Question: only the question box scrolls, everything else stays on screen -->
+    <section id="view-question" class="view arena-view" hidden>
+      <div class="q-head">
+        <span id="q-number" class="chip">Question 1</span>
+        <span id="q-bubble" class="bubble" hidden></span>
+      </div>
+      <div class="bar"><span id="q-bar"></span></div>
+      <div class="q-scroll"><h2 id="q-text" class="q-text"></h2></div>
+      <div class="q-answer">
+        <div id="q-options" class="options"></div>
+        <form id="q-text-form" class="text-answer" hidden>
+          <input id="q-answer" type="text" aria-label="Your answer" placeholder="Type your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="send">
+          <button type="submit" class="primary">Send</button>
+        </form>
+        <p id="q-status" class="muted" role="status"></p>
+      </div>
+    </section>
+
+    <!-- Result -->
+    <section id="view-result" class="view arena-view" hidden>
+      <p id="r-verdict" class="verdict"></p>
+      <p id="r-correct" class="muted"></p>
+      <div class="stats">
+        <div><span class="stat-label">POINTS</span><span id="r-points" class="stat-value">0</span></div>
+        <div><span class="stat-label">SCORE</span><span id="r-score" class="stat-value">0</span></div>
+        <div><span class="stat-label">RANK</span><span id="r-rank" class="stat-value">–</span></div>
+      </div>
+      <div class="q-scroll"><ol id="r-board" class="board"></ol></div>
+      <p id="r-next" class="muted"></p>
+    </section>
+
+    <!-- Self-paced test: the contestant moves through the questions alone -->
+    <section id="view-test" class="view test-view" hidden>
+      <div class="t-top">
+        <button id="tool-btn" type="button" class="t-icon" aria-label="Quick tools" aria-haspopup="dialog" title="Quick tools">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 6h16v2H4zm0 5h16v2H4zm0 5h10v2H4z"/></svg>
+        </button>
+        <div class="t-clock">
+          <div id="t-timer" class="clock" role="timer" aria-live="off">00:00</div>
+          <div id="t-timer-sub" class="t-sub" hidden></div>
+        </div>
+        <button id="map-btn" type="button" class="t-map" aria-label="Question map" aria-haspopup="dialog" title="Question map">
+          <span id="map-count" class="map-count">0/0</span>
+          <span class="map-bar"><span id="map-fill"></span></span>
+        </button>
+      </div>
+      <div class="bar"><span id="t-bar"></span></div>
+      <div class="q-head">
+        <span id="t-number" class="chip">Question 1</span>
+        <span id="t-later-tag" class="chip later" hidden>See later</span>
+      </div>
+      <div class="q-scroll"><h2 id="t-text" class="q-text"></h2></div>
+      <div class="q-answer">
+        <div id="t-options" class="options"></div>
+        <form id="t-text-form" class="text-answer" hidden>
+          <input id="t-answer" type="text" aria-label="Your answer" placeholder="Type your answer" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+          <button type="submit" class="primary">Save answer</button>
+        </form>
+        <p id="t-status" class="muted" role="status"></p>
+      </div>
+      <div class="t-nav">
+        <button id="t-prev" type="button" class="ghost">‹ Previous</button>
+        <button id="t-next" type="button" class="ghost">Next ›</button>
+      </div>
+      <button id="t-finish" type="button" class="ghost finish-btn">Finish test</button>
+    </section>
+
+    <!-- Finished the test early -->
+    <section id="view-testdone" class="view center" hidden>
+      <p class="chip ok">Test submitted</p>
+      <h1>You are done</h1>
+      <p id="testdone-text" class="muted"></p>
+    </section>
+
+    <!-- Ended -->
+    <section id="view-ended" class="view" hidden>
+      <h1>Contest finished</h1>
+      <p class="muted">Thanks for playing.</p>
+      <a id="results-link" class="primary link-button" href="#" hidden>See the results</a>
+    </section>
+
+    <!-- Blocked: closed, unknown, removed -->
+    <section id="view-blocked" class="view" hidden>
+      <h1 id="blocked-title">Cannot join</h1>
+      <p id="blocked-text" class="muted"></p>
+    </section>
+  </main>
+
+  <!-- Quick tools -->
+  <dialog id="tool-dialog" class="board-dialog tool-dialog" aria-labelledby="tool-title">
+    <div class="board-head"><h2 id="tool-title">Quick tools</h2><button id="tool-close" type="button" class="ghost">Close</button></div>
+    <div class="tool-list">
+      <button id="tool-report" type="button" class="tool-item"><span aria-hidden="true">⚑</span> Report this question</button>
+      <button id="tool-hand" type="button" class="tool-item"><span aria-hidden="true">✋</span> <span id="tool-hand-label">Raise hand</span></button>
+      <button id="tool-later" type="button" class="tool-item"><span aria-hidden="true">🔖</span> <span id="tool-later-label">See later</span></button>
+      <button id="tool-refresh" type="button" class="tool-item"><span class="refresh-icon" aria-hidden="true">&#8635;</span> Refresh the page</button>
+    </div>
+  </dialog>
+
+  <dialog id="report-dialog" class="board-dialog" aria-labelledby="report-title">
+    <div class="board-head"><h2 id="report-title">Report question</h2><button id="report-close" type="button" class="ghost">Close</button></div>
+    <form id="report-form" class="hand-form">
+      <p class="muted">Tell the organiser what is wrong with this question.</p>
+      <div id="report-reasons" class="reasons">
+        <button type="button" class="chip-btn" data-reason="Wrong or unclear question">Wrong or unclear</button>
+        <button type="button" class="chip-btn" data-reason="Wrong options">Wrong options</button>
+        <button type="button" class="chip-btn" data-reason="Typing mistake">Typing mistake</button>
+        <button type="button" class="chip-btn" data-reason="Something else">Something else</button>
+      </div>
+      <input id="report-message" type="text" maxlength="140" placeholder="Add a short note (optional)" autocomplete="off">
+      <p id="report-error" class="alert" role="alert" hidden></p>
+      <button id="report-send" type="submit" class="primary">Send report</button>
+    </form>
+  </dialog>
+
+  <dialog id="map-dialog" class="board-dialog" aria-labelledby="map-title">
+    <div class="board-head"><h2 id="map-title">Questions</h2><button id="map-close" type="button" class="ghost">Close</button></div>
+    <div class="map-body">
+      <p id="map-summary" class="muted"></p>
+      <div id="map-grid" class="map-grid" role="list"></div>
+      <p class="map-legend"><span class="lg answered"></span>Answered <span class="lg open"></span>Not answered <span class="lg later"></span>See later <span class="lg now"></span>Here</p>
+    </div>
+  </dialog>
+
+  <dialog id="finish-dialog" class="board-dialog" aria-labelledby="finish-title">
+    <div class="board-head"><h2 id="finish-title">Finish the test?</h2><button id="finish-close" type="button" class="ghost">Back</button></div>
+    <div class="hand-form">
+      <p id="finish-text" class="muted"></p>
+      <p id="finish-error" class="alert" role="alert" hidden></p>
+      <button id="finish-yes" type="button" class="primary">Submit and finish</button>
+    </div>
+  </dialog>
+
+  <!-- Deterrents against screenshots of a test: a faint watermark with the player's name, and a cover while the page is not in focus -->
+  <div id="shield" class="shield" aria-hidden="true" hidden></div>
+  <div id="blur-cover" class="blur-cover" role="alert" hidden><p>The test is hidden while this page is not in focus.<br>Come back to this tab to continue.</p></div>
+
+  <div id="pause-banner" class="pause-banner" role="alert" hidden>
+    <div class="pause-card">
+      <svg width="44" height="44" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><rect x="5" y="4" width="5" height="16" rx="1"/><rect x="14" y="4" width="5" height="16" rx="1"/></svg>
+      <h2>Battle paused</h2>
+      <p>The organiser paused the battle. It continues in a moment.</p>
+    </div>
+  </div>
+
+  <dialog id="board-dialog" class="board-dialog" aria-labelledby="board-title">
+    <div class="board-head"><h2 id="board-title">Leaderboard</h2><button id="board-close" type="button" class="ghost">Close</button></div>
+    <div id="board-rows" class="board-rows"></div>
+  </dialog>
+
+  <!-- Refresh: re-syncs the clock and the screen with the server when something looks wrong -->
+  <button id="refresh-button" type="button" class="refresh-button" aria-label="Refresh the page if something looks wrong" title="Something wrong? Refresh" hidden>
+    <span class="refresh-icon" aria-hidden="true">&#8635;</span><span class="refresh-text">Refresh</span>
+  </button>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/static/join.js"></script>
+</body>
+</html>

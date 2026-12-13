@@ -1,0 +1,378 @@
+# BrainBlitz REST API
+
+Base URL: `http://localhost:5000`
+
+**Every response has the same envelope**
+
+```json
+{ "success": true,  "data": { } }
+{ "success": false, "error": { "code": "VALIDATION", "message": "...", "details": [ ] } }
+```
+
+**Protected routes** (marked 🔒) need the header `Authorization: Bearer <accessToken>`.
+Send JSON with `Content-Type: application/json`.
+
+**Common errors:** 400 `VALIDATION` (bad body or query), 401 `UNAUTHORIZED` / `TOKEN_EXPIRED` / `INVALID_TOKEN`, 404 `NOT_FOUND`, 409 `CONFLICT`, 429 rate limited.
+
+---
+
+## Health
+
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/health` | no |
+
+Response (no envelope): `{ "status": "ok", "uptime": 95 }` (uptime in seconds), or 503 `{ "status": "database_unreachable" }`.
+
+---
+
+## 1. Auth — `/api/auth`
+
+### POST `/api/auth/signup`
+Request:
+```json
+{ "name": "Om Prakash", "email": "om@example.com", "password": "min length from PASSWORD_MIN_LENGTH, max 72" }
+```
+Response 201 `data`: [Session](#session-object)
+
+### POST `/api/auth/login`
+Request: `{ "email": "om@example.com", "password": "..." }`
+Response 200 `data`: [Session](#session-object)
+
+### POST `/api/auth/refresh`
+Request: `{ "refreshToken": "..." }`
+Response 200 `data`: [Session](#session-object) (new tokens)
+
+### POST `/api/auth/forgot-password`
+Request: `{ "email": "om@example.com" }`
+Response 200 `data`: `{ "message": "If that email is registered, a reset link has been sent." }`
+
+### POST `/api/auth/reset-password`
+Request: `{ "token": "<token from the email link>", "password": "new password" }`
+Response 200 `data`: `{ "message": "Password updated. Please log in again." }`
+
+### POST `/api/auth/google`
+Request: `{ "idToken": "<Google ID token from the frontend>" }`
+Response 200 `data`: [Session](#session-object)
+
+### POST `/api/auth/logout-all` 🔒
+Request: no body.
+Response 200 `data`: `{ "message": "All sessions have been signed out." }`
+
+#### Session object
+```json
+{
+  "user": {
+    "id": 1, "name": "Om Prakash", "email": "om@example.com", "avatarUrl": null,
+    "authProvider": "local", "hasPassword": true,
+    "questionQuota": 100, "questionCount": 0, "createdAt": "2026-11-06T04:10:00.000Z"
+  },
+  "accessToken": "eyJ...",
+  "refreshToken": "eyJ..."
+}
+```
+
+---
+
+## 2. Profile — `/api/profile` 🔒
+
+### GET `/api/profile`
+Response 200 `data`: User object (as above) plus
+```json
+{ "stats": { "contestsHosted": 4, "contestsOpen": 1 } }
+```
+
+### PATCH `/api/profile`
+Request (all fields optional, unknown fields rejected):
+```json
+{ "name": "New Name", "avatarUrl": "https://example.com/me.png", "email": "new@example.com", "currentPassword": "required when changing email" }
+```
+`avatarUrl` can be `null` to remove it. Google accounts cannot change email (409 `EMAIL_LOCKED`).
+Response 200 `data`: User object.
+
+### POST `/api/profile/password`
+Request: `{ "currentPassword": "old (omit for Google accounts with no password)", "newPassword": "..." }`
+Response 200 `data`: [Session](#session-object) (fresh tokens; older refresh tokens stop working)
+
+---
+
+## 3. Questions — `/api/questions` 🔒
+
+### POST `/api/questions`
+MCQ request:
+```json
+{
+  "questionText": "What is 2 + 2?",
+  "questionType": "mcq",
+  "difficulty": "easy",
+  "category": "Maths",
+  "options": { "A": "3", "B": "4", "C": "5", "D": "22" },
+  "correctAnswer": "B",
+  "defaultTimeSeconds": 20
+}
+```
+Subjective request: same, with `"questionType": "subjective"`, no `options`, and `correctAnswer` as the expected text (for example `"5"`).
+
+| Field | Rules |
+|---|---|
+| questionText | required, 3 to 2000 characters |
+| questionType | `mcq` or `subjective` (`objective` is treated as `mcq`), default `mcq` |
+| difficulty | `easy`, `medium`, `hard`, default `easy` |
+| category | optional, up to 60 characters |
+| options | MCQ only, needs A, B, C and D |
+| correctAnswer | required; MCQ: `A` to `D`; subjective: text up to ANSWER_MAX_LENGTH |
+| defaultTimeSeconds | optional integer between QUESTION_TIME_MIN_SECONDS and QUESTION_TIME_MAX_SECONDS, default 25 |
+| idealTimeSeconds | optional integer, estimated by the database if omitted |
+
+Response 201 `data`: [Question object](#question-object)
+
+**Re-uploading a deleted question:** if the user deleted this exact question earlier (same type, text, options and correct answer, ignoring upper/lower case and extra spaces), the old row is restored instead of storing a duplicate. It keeps its original `id`, takes the new category, difficulty and time from the request, uses one quota slot, and the response has `"restoredFromDeleted": true`. A different question always gets a new `id`. With a full quota the call is refused (403 `QUOTA`) either way.
+
+### GET `/api/questions`
+Query (all optional): `page` (default 1), `limit` (1 to 100, default 20), `type` (`mcq|subjective|objective`), `difficulty`, `category`, `q` (text search), `sort` (`newest|oldest`).
+Response 200 `data`:
+```json
+{ "items": [ Question ], "page": 1, "limit": 20, "total": 42, "pages": 3 }
+```
+
+### GET `/api/questions/deleted`
+Same query and response as the list, but only soft-deleted questions of the logged-in user (filter by `type=subjective|objective`).
+
+### GET `/api/questions/:id`
+Response 200 `data`: Question object.
+
+### PATCH `/api/questions/:id`
+Request: any subset of the create fields (unknown fields rejected). The merged question is validated again.
+Response 200 `data`: Question object. 409 `DELETED` if the question is deleted.
+
+### DELETE `/api/questions/:id`
+Soft delete: the question disappears from the inventory and frees one quota slot, but the row is kept (question ids are never reused, so a new question always gets a new id). Past contests keep their own copy. Response 200 `data`: `{ "message": "Question deleted" }`
+
+### POST `/api/questions/:id/restore`
+Request: no body. Response 200 `data`: the restored Question object. 409 `QUOTA` when the question quota is full.
+
+### DELETE `/api/questions/:id/permanent`
+Only for already soft-deleted questions. Response 200 `data`: `{ "message": "Question permanently deleted" }`
+
+#### Question object
+```json
+{
+  "id": 16, "questionText": "What is 2 + 2?", "questionType": "mcq", "difficulty": "easy", "category": "Maths",
+  "options": { "A": "3", "B": "4", "C": "5", "D": "22" },
+  "correctAnswer": "B",
+  "defaultTimeSeconds": 20, "idealTimeSeconds": 12, "idealTimeSource": "estimated",
+  "createdAt": "2026-11-06T06:00:00.000Z", "deletedAt": null
+}
+```
+`options` is `null` for subjective questions.
+
+---
+
+## 4. Contests — `/api/contests` 🔒
+
+Contests are rows in the `history` table. A contest is "open" while it is scheduled or live.
+
+### POST `/api/contests`
+Request:
+```json
+{
+  "title": "Class 10 Maths Quiz",
+  "contestType": "versus",
+  "deviceMode": "multi",
+  "pin": "1234",
+  "questionIds": [16, 17, 18],
+  "settings": {
+    "teamSize": 5,
+    "teamNames": ["Team A", "Team B"],
+    "otherTeamCanAnswer": true,
+    "lockTeammates": true,
+    "autoAdvance": true
+  }
+}
+```
+
+| Field | Rules |
+|---|---|
+| title | 2 to 100 characters |
+| contestType | `versus` or `test` |
+| deviceMode | `multi` (default): played live over Socket.io on many devices, counts toward the daily quota. `single`: played on one screen through the `/screen` routes, **unlimited and not counted**. Fixed when the contest is created. |
+| pin | multi-device only (required); length between PIN_MIN_LENGTH and PIN_MAX_LENGTH. Ignored for single-screen contests |
+| questionIds | multi-device only (required); 1 to MAX_QUESTIONS_PER_CONTEST unique ids of your active questions. Ignored for single-screen contests. The contest keeps its own copy of each question (see below) |
+| settings | optional; every key optional |
+
+Settings keys: `teamSize` (versus, players per team, max 25), `maxParticipants` (test, 2 to 50), `teamNames` (exactly two names, 1 to 30 characters), `otherTeamCanAnswer` (boolean), `lockTeammates` (boolean), `autoAdvance` (boolean).
+
+Response 201 `data`: [Contest object](#contest-object) with `questions`.
+Limit reached: 429 `DAILY_CONTEST_LIMIT` (CONTESTS_PER_DAY multi-device contests per day; single-screen contests are never limited).
+
+### GET `/api/contests`
+Query: `status` (`scheduled|live|finished|cancelled`, default: scheduled and live), `page`, `limit` (1 to 100).
+Response 200 `data`: `{ "items": [ Contest ], "page": 1, "limit": 20, "total": 3, "pages": 1 }`
+
+### GET `/api/contests/:id`
+Response 200 `data`: Contest object with `questions`, plus `"isOpen": true|false` (true while it is running in memory).
+
+### PATCH `/api/contests/:id`
+Request: any of `title`, `pin`, `questionIds`, `settings` (unknown fields rejected).
+Response 200 `data`: Contest object. 409 `CONTEST_OPEN` if the contest is open; change it live with the socket event `admin:updateSettings`.
+
+### DELETE `/api/contests/:id`
+Cancels the contest. Response 200 `data`: `{ "message": "Contest cancelled" }`. 409 `CONTEST_OPEN` if it is open.
+
+### POST `/api/contests/:id/duplicate`
+Request (both optional): `{ "title": "New title", "pin": "5678" }`
+Response 201 `data`: Contest object with a new join code (counts toward the daily limit).
+
+**Questions in a contest are copied.** When a contest is created it stores its own copy of every question (text, options, correct answer, times). While the contest is still `scheduled` and not opened, the copy follows edits made to the question in the inventory. Once the contest is opened, started or finished, the copy is frozen, so history always shows the question as it was asked, even if the question is edited or deleted later.
+
+#### Contest object
+```json
+{
+  "id": 5, "title": "Class 10 Maths Quiz", "contestType": "versus", "status": "scheduled", "deviceMode": "multi",
+  "numParticipants": 10,
+  "settings": { "autoAdvance": true, "teamSize": 5, "teamNames": ["Team A", "Team B"], "otherTeamCanAnswer": true, "lockTeammates": true },
+  "joinCode": "ZX9Y8W", "joinPath": "/join/ZX9Y8W",
+  "startedAt": "2026-11-29T00:30:00.000Z", "endedAt": null, "winner": null, "createdAt": "2026-11-29T00:30:00.000Z",
+  "questions": [ { "position": 1, "questionId": 16, "questionText": "What is 2 + 2?", "questionType": "mcq", "difficulty": "easy", "timeLimitSeconds": 20 } ]
+}
+```
+Test contests have `maxParticipants` in `settings` instead of the team keys.
+
+---
+
+## 5. Contest history — `/api/history` 🔒
+
+### GET `/api/history`
+Query: `status` (`live|finished|cancelled`, default: everything except scheduled), `page`, `limit`.
+Response 200 `data`:
+```json
+{
+  "items": [
+    { "id": 5, "title": "Class 10 Maths Quiz", "contestType": "versus", "status": "finished",
+      "capacity": 10, "participants": 8, "questions": 3, "winner": "Team A",
+      "startedAt": "...", "endedAt": "..." }
+  ],
+  "page": 1, "limit": 20, "total": 1, "pages": 1
+}
+```
+
+### GET `/api/history/:id`
+Response 200 `data`:
+```json
+{
+  "contest": { "id": 5, "title": "...", "contestType": "versus", "status": "finished", "capacity": 10, "settings": { }, "startedAt": "...", "endedAt": "...", "winner": "Team A" },
+  "results": [ "same structure as the Results response below" ],
+  "questions": [
+    { "position": 1, "questionId": 16, "questionText": "...", "questionType": "mcq",
+      "defaultTimeSeconds": 20, "extendedSeconds": 0, "extensionCount": 0, "timeLimitSeconds": 20,
+      "answered": 8, "correct": 6, "avgCorrectMs": 3200 }
+  ]
+}
+```
+(`results` is the full Results object described in section 7.)
+
+### GET `/api/history/:id/answers`
+Query: `participantId` (optional, one player only).
+Response 200 `data`: array
+```json
+[
+  { "participantId": 101, "name": "Om", "team": 1, "questionPosition": 1, "questionId": 16,
+    "answer": "B", "correct": true, "responseTimeMs": 2100, "speedTag": "fast",
+    "displayedAt": "...", "answeredAt": "..." }
+]
+```
+
+---
+
+## 6. Public — no login
+
+### GET `/api/public/contests/:code`
+Used by the join page. Only works while the contest is open in memory.
+Response 200 `data` (versus):
+```json
+{ "status": "lobby", "joinOpen": true, "title": "Class 10 Maths Quiz", "type": "versus", "totalQuestions": 3, "teamNames": ["Team A", "Team B"], "teamSize": 5 }
+```
+Test contests return the same without `teamNames` and `teamSize`.
+404 `NOT_FOUND` if the code is unknown or the organizer has not opened the contest yet.
+
+---
+
+## 7. Results — `/api/results/:token`
+
+### GET `/api/results/:token`
+`token` is the signed link given to players when a contest ends (`/results/<token>` page). Invalid or expired: 401 `INVALID_RESULTS_LINK`.
+Response 200 `data`:
+```json
+{
+  "contest": { "id": 5, "title": "...", "type": "versus", "status": "finished", "startedAt": "...", "endedAt": "...", "totalQuestions": 3, "askedQuestions": 3 },
+  "winner": { "type": "team", "team": 1, "name": "Team A", "score": 370, "players": 2 },
+  "loser":  { "type": "team", "team": 2, "name": "Team B", "score": 270, "players": 2 },
+  "teams": [ { "team": 1, "name": "Team A", "score": 370, "players": 2 }, { "team": 2, "name": "Team B", "score": 270, "players": 2 } ],
+  "standings": [
+    { "rank": 1, "participantId": 101, "name": "Om", "team": 1, "score": 250, "correct": 2, "answered": 3, "accuracy": 67, "avgMs": 1950 }
+  ],
+  "awards": [
+    { "key": "brilliant", "title": "Brilliant", "emoji": "🧠", "participantId": 103, "name": "Ravi", "team": 1, "detail": "2 correct answers" }
+  ]
+}
+```
+`winner.type` is `team`, `player` or `draw`. In test contests `teams` is `null` and winner/loser are players. `accuracy` is a percentage.
+
+---
+
+## 8. Single-screen contests — `/api/contests/:id/screen` 🔒
+
+For a contest played on **one device** (the organizer's screen). The frontend picks the questions from the user's inventory (`GET /api/questions`), shows them, runs the timer and keeps the score itself. The server stores only:
+
+**title, created time, start time, end time, team names and the winner.**
+
+No questions, players or answers are stored for these contests, and they do not count toward the daily contest quota.
+
+Flow: create the contest with `POST /api/contests` and `"deviceMode": "single"` (no PIN or questions needed; they are ignored if sent), then:
+
+`scheduled` → **start** → `live` → **end** → `finished` (or **cancel** → `cancelled`)
+
+They appear in `/api/history` like any contest. `GET /api/history/:id` returns the summary with `results: null` and `questions: []`.
+
+#### Single-screen contest object
+```json
+{
+  "id": 7, "title": "Class Quiz", "contestType": "versus", "deviceMode": "single", "status": "finished",
+  "teamNames": ["Lions", "Tigers"],
+  "createdAt": "2026-12-01T00:10:00.000Z", "startedAt": "2026-12-01T00:15:00.000Z", "endedAt": "2026-12-01T00:40:00.000Z",
+  "winner": "Tigers"
+}
+```
+`teamNames` is `null` for test contests. `startedAt` is `null` until the contest is started.
+
+### GET `/api/contests/:id/screen`
+Response 200 `data`: the object above.
+
+### POST `/api/contests/:id/screen/start`
+Only for a `scheduled` contest created with `"deviceMode": "single"`. Request (optional):
+```json
+{ "teamNames": ["Lions", "Tigers"] }
+```
+`teamNames`: two different names, 1 to 30 characters each, versus contests only.
+Response 200 `data`: the object above with status `live`.
+Errors: 409 `BAD_STATE` (not scheduled), 409 `WRONG_MODE` (the contest was created with `deviceMode: "multi"`).
+
+### POST `/api/contests/:id/screen/end`
+`live` → `finished`. Request:
+```json
+{ "winner": "Tigers", "teamNames": ["Lions", "Tigers"] }
+```
+- `winner`: 1 to 100 characters, or `null`. For a **versus** contest it must be one of the two team names or `"draw"`. For a **test** contest it is the winning player's name (free text).
+- `teamNames`: optional, saves the final team names.
+
+Response 200 `data`: the object above with status `finished`. 400 if the winner does not match the team names.
+
+### POST `/api/contests/:id/screen/cancel`
+`live` → `cancelled`. Request: no body. Response 200 `data`: the object above.
+
+**Housekeeping:** a live single-screen contest survives a server restart. One that is never ended is cancelled automatically after `SINGLE_SCREEN_STALE_HOURS` (default 12) by the maintenance job.
+
+---
+
+## Live contests use Socket.io, not REST
+See `README.md` for the socket events (`admin:*`, `player:*`, `answer:submit` and the events the server sends).

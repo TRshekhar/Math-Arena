@@ -1,0 +1,45 @@
+/*
+  Design tokens. The only place colors, fonts and radii are defined.
+  Tailwind turns each token into utilities, for example:
+    --color-action  ->  bg-action, text-action, border-action
+    --font-display  ->  font-display
+*/
+@theme {
+  /* Palette (permanent) */
+  --color-page: #FAF9F6;          /* Porcelain: page background */
+  --color-alt: #F0F4F8;           /* Ice blue tint: secondary background */
+  --color-action: #1E3A8A;        /* Royal blue: primary actions */
+  --color-success: #0D9488;       /* Rich teal: correct, live, joined */
+  --color-ink: #0F172A;           /* Slate charcoal: text */
+
+  /* Derived from the palette */
+  --color-action-hover: #17306F;
+  --color-action-soft: #E4EAF8;
+  --color-success-hover: #0B8A7F;
+  --color-success-soft: #D3F0EC;
+  --color-success-ink: #0B6B62;   /* teal used as text */
+  --color-surface: #FFFFFF;
+  --color-muted: #475569;
+  --color-line: #D6DEE8;
+  --color-rival: #8E1B27;         /* Deep red: the second team in Versus */
+  --color-rival-soft: #F7E3E5;
+  --color-danger: #B42318;
+  --color-danger-soft: #FBE4E1;
+  --color-warn: #8A5A00;
+  --color-warn-soft: #FBF0D6;
+
+  /* Fonts */
+  --font-display: "Geist Variable", "Geist", "Roboto Flex", "Segoe UI", system-ui, sans-serif;
+  --font-sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, Consolas, monospace;
+
+  /* Squared, institutional corners */
+  --radius-xs: 4px;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+
+  --shadow-lift: 0 26px 48px -32px rgba(30, 58, 138, 0.5);
+  --shadow-pop: 0 18px 36px -22px rgba(15, 23, 42, 0.45);
+}

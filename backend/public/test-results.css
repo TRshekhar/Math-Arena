@@ -1,0 +1,58 @@
+:root {
+  --page: #FAF9F6; --alt: #F0F4F8; --surface: #FFFFFF; --line: #D6DEE8; --ink: #0F172A; --muted: #475569;
+  --action: #1E3A8A; --action-soft: #E4EAF8; --success: #0D9488; --success-soft: #D3F0EC; --success-ink: #0B6B62;
+  --warn: #92600A; --warn-soft: #FBEFD5; --danger: #B42318; --danger-soft: #FBE3E1;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--page); color: var(--ink); font: 16px/1.5 "IBM Plex Sans", system-ui, sans-serif; }
+.wrap { max-width: 760px; margin: 0 auto; padding: 20px 16px 48px; padding-bottom: max(48px, env(safe-area-inset-bottom)); }
+h1, h2, h3 { font-family: Geist, system-ui, sans-serif; font-weight: 800; margin: 0; line-height: 1.15; }
+h1 { font-size: 28px; }
+h2 { font-size: 18px; margin-bottom: 10px; }
+h3 { font-size: 15px; }
+.eyebrow, .label { font: 600 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--action); margin: 0 0 8px; }
+.label { color: var(--muted); margin: 0; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.head { margin-bottom: 18px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 16px; margin-bottom: 14px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin-bottom: 14px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; }
+.tile .num { display: block; margin-top: 6px; font: 800 28px/1 Geist, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+.tile .sub { font-size: 13px; color: var(--muted); }
+.notice { border: 1px solid var(--line); border-radius: 6px; padding: 12px 14px; background: var(--alt); margin: 0 0 14px; }
+.notice.bad { background: var(--danger-soft); border-color: #F2B8B3; color: var(--danger); }
+.cols { display: grid; grid-template-columns: 1fr; gap: 14px; }
+@media (min-width: 620px) { .cols { grid-template-columns: 1fr 1fr; } }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.chip { display: inline-block; padding: 3px 8px; border-radius: 4px; font: 600 12px/1.4 "IBM Plex Mono", ui-monospace, monospace; background: var(--alt); color: var(--ink); }
+.chip.good { background: var(--success-soft); color: var(--success-ink); }
+.chip.bad { background: var(--danger-soft); color: var(--danger); }
+.chip.warn { background: var(--warn-soft); color: var(--warn); }
+.bar-row { margin: 12px 0 0; }
+.bar-row .line { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; }
+.bar-row .line b { font-weight: 600; }
+.bar { height: 8px; margin-top: 4px; background: var(--alt); border-radius: 2px; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--warn); }
+.bar > span.strong { background: var(--success); }
+.bar > span.weak { background: var(--danger); }
+.bar > span.neutral { background: var(--action); }
+ul.plain { margin: 0; padding: 0; list-style: none; }
+ul.plain li { padding: 8px 0; border-top: 1px solid var(--line); }
+ul.plain li:first-child { border-top: 0; padding-top: 0; }
+.review { border-top: 1px solid var(--line); padding: 14px 0; }
+.review:first-of-type { border-top: 0; padding-top: 0; }
+.review .q { font-weight: 600; margin: 4px 0 8px; }
+.answers { display: grid; gap: 6px; }
+@media (min-width: 620px) { .answers { grid-template-columns: 1fr 1fr; } }
+.ans { border-radius: 4px; padding: 8px 10px; font-size: 14px; }
+.ans b { display: block; font: 600 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: 4px; }
+.ans.mine { background: var(--danger-soft); color: var(--danger); }
+.ans.right { background: var(--success-soft); color: var(--success-ink); }
+.table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.table th { text-align: left; font: 600 11px/1 "IBM Plex Mono", ui-monospace, monospace; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.table td { padding: 8px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.table tr.me td { background: var(--action-soft); font-weight: 600; }
+.table .num { text-align: right; }
+.scroll { overflow-x: auto; }
