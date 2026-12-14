@@ -11,6 +11,15 @@ import { mutating } from '../store/cache';
 
 // The body for POST /api/contests.
 export function buildContestBody({ title, contestType, deviceMode = 'multi', pin, questionIds, settings }) {
+  // A single-screen contest takes only these fields: no pin, no questions (the app picks them), no other settings.
+  if (deviceMode === 'single') {
+    return {
+      title: title.trim(),
+      contestType,
+      deviceMode: 'single',
+      ...(contestType === 'versus' ? { settings: { teamNames: settings.teamNames.map((name) => name.trim()) } } : {}),
+    };
+  }
   // Smart matching is the server's behaviour already, so only turning it off is sent (nothing new goes out by default).
   const common = { autoAdvance: Boolean(settings.autoAdvance), ...(settings.smartGrading === false ? { smartGrading: false } : {}) };
   return {

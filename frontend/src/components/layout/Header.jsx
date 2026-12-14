@@ -6,23 +6,29 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { appNav, publicNav, visibleItems } from '../../config/navigation';
 import { ROUTES } from '../../config/routes';
 import { initialsOf } from '../../utils/validators';
+import { useEntitlements } from '../../hooks/useEntitlements';
+import { admin } from '../../content/admin.js';
 import { cn } from '../../utils/cn';
 
 const linkBase = 'whitespace-nowrap rounded-md px-3 py-2 text-sm no-underline';
 
 function AppNav() {
   const { pathname } = useLocation();
+  const { user } = useAuth();
+  const { can } = useEntitlements();
+  const items = visibleItems(appNav).filter((item) => item.to !== ROUTES.insights || can('insights'));
+  if (user?.role === 'super_admin') items.push({ label: admin.navLabel, to: ROUTES.admin });
   return (
     <nav
       aria-label="Main"
       className="order-3 -mx-1 flex w-full gap-1 overflow-x-auto px-1 md:order-2 md:mx-0 md:w-auto md:px-0"
     >
-      {visibleItems(appNav).map((item) => (
+      {items.map((item) => (
         <NavLink
           key={item.to}
           to={item.to}
           className={({ isActive }) => {
-            const active = item.to === ROUTES.start ? pathname.startsWith('/contest') : isActive;
+            const active = item.to === ROUTES.start ? pathname.startsWith('/contest') : item.to === ROUTES.admin ? pathname.startsWith('/admin') : isActive;
             return cn(linkBase, active ? 'bg-action-soft font-semibold text-action' : 'font-medium hover:bg-alt');
           }}
         >

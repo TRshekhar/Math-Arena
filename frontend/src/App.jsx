@@ -27,6 +27,12 @@ import DashboardPage from './pages/contest/DashboardPage.jsx';
 import ScanQrPage from './pages/contest/ScanQrPage.jsx';
 import ArenaPage from './pages/arena/ArenaPage.jsx';
 import NotFoundPage from './pages/NotFoundPage.jsx';
+import AdminLayout from './pages/admin/AdminLayout.jsx';
+import OverviewPage from './pages/admin/OverviewPage.jsx';
+import UsersPage from './pages/admin/UsersPage.jsx';
+import ContestsPage from './pages/admin/ContestsPage.jsx';
+import LevelsPage from './pages/admin/LevelsPage.jsx';
+import AuditPage from './pages/admin/AuditPage.jsx';
 
 import { ROUTES } from './config/routes';
 
@@ -55,6 +61,13 @@ export default function App() {
             <Route path={ROUTES.history} element={<HistoryPage />} />
             <Route path={ROUTES.historyPattern} element={<HistoryDetailPage />} />
             <Route path={ROUTES.insights} element={<InsightsPage />} />
+            <Route path={ROUTES.admin} element={<AdminLayout />}>
+              <Route index element={<OverviewPage />} />
+              <Route path="users" element={<UsersPage />} />
+              <Route path="contests" element={<ContestsPage />} />
+              <Route path="levels" element={<LevelsPage />} />
+              <Route path="audit" element={<AuditPage />} />
+            </Route>
             <Route
               path={ROUTES.plans}
               element={

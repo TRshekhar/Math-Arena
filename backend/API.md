@@ -65,6 +65,7 @@ Response 200 `data`: `{ "message": "All sessions have been signed out." }`
   "user": {
     "id": 1, "name": "Om Prakash", "email": "om@example.com", "avatarUrl": null,
     "authProvider": "local", "hasPassword": true,
+    "role": "user",   // "user" | "super_admin"
     "questionQuota": 100, "questionCount": 0, "createdAt": "2026-11-06T04:10:00.000Z"
   },
   "accessToken": "eyJ...",

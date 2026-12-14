@@ -22,4 +22,10 @@ export const ROUTES = {
   dashboard: '/contest/dashboard',
   scan: '/contest/scan',
   arena: '/arena',
+
+  admin: '/admin',
+  adminUsers: '/admin/users',
+  adminContests: '/admin/contests',
+  adminLevels: '/admin/levels',
+  adminAudit: '/admin/audit',
 };

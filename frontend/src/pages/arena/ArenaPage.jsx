@@ -85,7 +85,7 @@ function Play({ name, saved, questions, setup, defaultSeconds, carryOn }) {
   });
   const [menu, setMenu] = useState(false);
   const [ended, setEnded] = useState(false);
-  const session = useScreenSession({ contest: saved, names, resumeIds: carryOn?.ids, state, actions, ended });
+  const session = useScreenSession({ contest: saved, names, state, actions, ended });
 
   if (state.phase === 'intro') {
     return (
@@ -120,12 +120,6 @@ function Play({ name, saved, questions, setup, defaultSeconds, carryOn }) {
           onTime={actions.addTime}
           onMenu={() => setMenu(true)}
         />
-        {session.unsaved > 0 && (
-          <p role="alert" className="mt-2 flex items-center justify-between gap-3 rounded-xs bg-warn-soft px-3 py-1.5 text-sm text-warn">
-            <span>{copy.unsaved(session.unsaved)}</span>
-            <button type="button" onClick={session.flush} className="font-semibold underline">{copy.retry}</button>
-          </p>
-        )}
       </header>
 
       {/* One screen on a tablet or laptop; on a narrow screen this area scrolls under the sticky bar. */}

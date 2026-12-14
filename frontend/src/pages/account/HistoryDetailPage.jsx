@@ -12,6 +12,7 @@ import { ROUTES } from '../../config/routes';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { shortDate } from '../../utils/apiData';
 import { smartGradingOf } from '../../utils/gradingSetting';
+import { useEntitlements } from '../../hooks/useEntitlements';
 
 const copy = app.history;
 const detail = copy.detail;
@@ -40,6 +41,7 @@ function Table({ columns, children }) {
 export default function HistoryDetailPage() {
   usePageTitle('Contest result');
   const { id } = useParams();
+  const { can } = useEntitlements();
   const summary = useApi(() => getHistory(id), [id], { key: `history:${id}`, ttl: 300_000 });
   const answers = useApi(() => listAnswers(id), [id], { key: `history-answers:${id}`, ttl: 300_000 });
   const contest = summary.data?.contest;
@@ -48,6 +50,8 @@ export default function HistoryDetailPage() {
   const teams = summary.data?.results?.teams || [];
   // A test has no teams and no winner: no win or loss tag, the analysis instead.
   const isTest = contest?.kind === 'test';
+  // A one-screen contest keeps only its summary on the server: no questions, no standings, no answers.
+  const summaryOnly = Boolean(contest) && questions.length === 0 && standings.length === 0;
 
   return (
     <>
@@ -108,7 +112,7 @@ export default function HistoryDetailPage() {
               <TestAnalysis contestId={id} questions={questions} answers={answers.data || []} />
             )}
 
-            {questions.some((q) => q.questionType === 'subjective') && !answers.loading && !answers.error && (
+            {can('writtenReview') && questions.some((q) => q.questionType === 'subjective') && !answers.loading && !answers.error && (
               <SubjectiveReview contestId={id} questions={questions} answers={answers.data || []} smart={smartGradingOf(contest?.settings, id)} />
             )}
 
@@ -133,10 +137,11 @@ export default function HistoryDetailPage() {
 
         <section className="flex flex-col gap-3">
           <h2 className="text-xl">{isTest ? detail.allAnswers : detail.answers}</h2>
-          {answers.loading && <Loading />}
-          {answers.error && <ErrorBlock message={answers.error} onRetry={answers.reload} />}
-          {!answers.loading && !answers.error && (answers.data || []).length === 0 && <Empty>{detail.noAnswers}</Empty>}
-          {!answers.loading && !answers.error && (answers.data || []).length > 0 && (
+          {summaryOnly && !summary.loading && <Empty>{detail.summaryOnly}</Empty>}
+          {!summaryOnly && answers.loading && <Loading />}
+          {!summaryOnly && answers.error && <ErrorBlock message={answers.error} onRetry={answers.reload} />}
+          {!summaryOnly && !answers.loading && !answers.error && (answers.data || []).length === 0 && <Empty>{detail.noAnswers}</Empty>}
+          {!summaryOnly && !answers.loading && !answers.error && (answers.data || []).length > 0 && (
             <Table columns={detail.answerCols}>
               {answers.data.map((row) => (
                 <tr key={row.id} className="border-b border-line last:border-b-0">

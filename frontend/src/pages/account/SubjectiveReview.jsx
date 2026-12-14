@@ -9,6 +9,7 @@ import { useAccountPrefs } from '../../hooks/useAccountPrefs';
 import { reviewWritten } from '../../utils/gradingReview';
 import { downloadCsv } from '../../utils/csv';
 import { app } from '../../content/app.js';
+import { useEntitlements } from '../../hooks/useEntitlements';
 
 const copy = app.history.detail.grading;
 const TONE = { exact: 'success', near: 'success', partial: 'warn', wrong: 'danger', blank: 'neutral' };
@@ -27,6 +28,7 @@ const marksText = (marks) => (Number.isInteger(marks) ? String(marks) : marks.to
 // Written (free-text) answers of a finished contest with a suggested verdict and marks for each (see utils/grading.js).
 export default function SubjectiveReview({ contestId, questions, answers, smart = true }) {
   const [prefs, updatePrefs] = useAccountPrefs();
+  const { can } = useEntitlements();
   const [maxText, setMaxText] = useState(String(prefs.marksPerQuestion || 10));
   const ids = useMemo(() => questions.map((q) => q.questionId), [questions]);
   const bank = useApi(() => getReviewQuestions(ids), [ids.join(',')], { key: `review-questions:${contestId}`, ttl: 600_000 });
@@ -67,7 +69,7 @@ export default function SubjectiveReview({ contestId, questions, answers, smart 
             {copy.marks}
             <input type="number" inputMode="numeric" min="1" max="100" value={maxText} onChange={changeMax} className="h-11 w-28 rounded-md border-[1.5px] border-line bg-surface px-3 font-mono text-base" />
           </label>
-          <Button variant="outline" onClick={download}>{copy.download}</Button>
+          {can('resultsExport') && <Button variant="outline" onClick={download}>{copy.download}</Button>}
         </div>
       </div>
 

@@ -10,6 +10,8 @@ import { app } from '../../content/app.js';
 import { ROUTES } from '../../config/routes';
 import { usePageTitle } from '../../hooks/usePageTitle';
 import { shortDate } from '../../utils/apiData';
+import LockedFeature from '../../components/ui/LockedFeature.jsx';
+import { useEntitlements } from '../../hooks/useEntitlements';
 
 const copy = app.insights;
 const GOOD = new Set(['trendUp', 'bestTime']);
@@ -31,7 +33,7 @@ function Bar({ label, right, ratio, color, sub }) {
   );
 }
 
-export default function InsightsPage() {
+function InsightsContent() {
   usePageTitle('Insights');
   const { data, loading, error, reload } = useApi(loadInsights, [], { key: 'insights', ttl: 5 * 60 * 1000 });
   const scored = (data?.contests || []).filter((c) => c.accuracy !== null);
@@ -161,4 +163,9 @@ export default function InsightsPage() {
       </Container>
     </>
   );
+}
+
+export default function InsightsPage() {
+  const { can } = useEntitlements();
+  return can('insights') ? <InsightsContent /> : <LockedFeature />;
 }

@@ -11,6 +11,7 @@ import { Empty, ErrorBlock, Loading } from '../../components/ui/StateBlock.jsx';
 import { listHistory } from '../../services/history';
 import { cancelContest, getContest, listContests } from '../../services/contests';
 import { cancelScreen } from '../../services/screen';
+import { clearLocal, loadSnapshot } from '../../utils/screenLocal';
 import { useToast } from '../../hooks/useToast';
 import { getProfile } from '../../services/profile';
 import { useApi } from '../../hooks/useApi';
@@ -35,7 +36,7 @@ export default function HomePage() {
   usePageTitle('Home');
   const { user } = useAuth();
   const navigate = useNavigate();
-  const { setMode, setName, setQuestionIds, setSetup, setCreated } = useContest();
+  const { setMode, setSeconds, setName, setQuestionIds, setSetup, setCreated } = useContest();
   const first = (user?.name || '').split(' ')[0];
   const { data: history, loading, error, reload } = useApi(() => listHistory({ page: 1, limit: 5 }), [], { key: 'history:home' });
   const rows = history?.items || [];
@@ -52,6 +53,23 @@ export default function HomePage() {
       const full = await getContest(item.id);
       const settings = full?.raw?.settings || {};
       const single = full.deviceMode === 'single';
+      if (single) {
+        // The server keeps only a summary of a single-screen contest. Its questions and settings were kept in the
+        // browser that created it, so they are only here if this is that browser.
+        const snap = loadSnapshot(item.id);
+        if (!snap?.questionIds?.length) {
+          toast(copy.singleMissing);
+          return;
+        }
+        setMode('single');
+        setName(snap.name || full.name);
+        setQuestionIds(snap.questionIds);
+        if (snap.seconds) setSeconds(snap.seconds);
+        setSetup((current) => ({ ...current, ...snap.setup, contestType: 'versus' }));
+        setCreated(full);
+        navigate(ROUTES.arena);
+        return;
+      }
       setMode(single ? 'single' : 'multi');
       setName(full.name);
       setQuestionIds(full.questions.map((q) => (typeof q === 'object' ? q.questionId ?? q.id : q)).filter((id) => id !== undefined));
@@ -65,7 +83,7 @@ export default function HomePage() {
       }));
       setCreated(full);
       // A many-device contest that is already running goes straight back to its live screen.
-      navigate(single || item.status === 'live' ? ROUTES.arena : ROUTES.scan);
+      navigate(item.status === 'live' ? ROUTES.arena : ROUTES.scan);
     } catch (e) {
       toast(e.message || copy.reopenError);
     } finally {
@@ -78,6 +96,7 @@ export default function HomePage() {
     setCancelling(item.id);
     try {
       await (item.deviceMode === 'single' && item.status === 'live' ? cancelScreen(item.id) : cancelContest(item.id));
+      if (item.deviceMode === 'single') clearLocal(item.id);
       open.reload();
       profile.reload();
     } catch (e) {
@@ -159,7 +178,7 @@ export default function HomePage() {
                     <Chip tone={resume.status === 'live' ? 'success' : 'action'}>{resume.status === 'live' ? copy.continue.openLive : copy.continue.openReady}</Chip>
                     <p className="mt-2 font-semibold">{resume.name}</p>
                     <p className="text-sm text-muted">
-                      {resume.type === 'versus' ? 'Versus' : 'Test'} · {resume.deviceMode === 'single' ? copy.oneScreen : copy.manyDevices} · {resume.questionCount} questions
+                      {resume.type === 'versus' ? 'Versus' : 'Test'} · {resume.deviceMode === 'single' ? copy.oneScreen : `${copy.manyDevices} · ${resume.questionCount} questions`}
                     </p>
                   </div>
                   <Button sound="on" variant={resume.status === 'live' ? 'primary' : 'outline'} disabled={cancelling === resume.id} onClick={() => reopen(resume)}>
@@ -224,7 +243,7 @@ export default function HomePage() {
                     <div className="min-w-0">
                       <p className="font-semibold">{item.name}</p>
                       <p className="text-sm text-muted">
-                        {item.type === 'versus' ? 'Versus' : 'Test'} · {item.deviceMode === 'single' ? copy.oneScreen : copy.manyDevices} · {item.questionCount} questions
+                        {item.type === 'versus' ? 'Versus' : 'Test'} · {item.deviceMode === 'single' ? copy.oneScreen : `${copy.manyDevices} · ${item.questionCount} questions`}
                       </p>
                     </div>
                     <div className="flex items-center gap-2">

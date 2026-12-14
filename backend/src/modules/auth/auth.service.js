@@ -7,7 +7,7 @@ const { signAccessToken, signRefreshToken, verifyRefreshToken } = require('../..
 const { sendPasswordResetEmail } = require('../../utils/mailer');
 
 const USER_COLS = `user_id, email, password, name, avatar_url, auth_provider, google_id,
-  question_quota, question_count, token_version, created_at`;
+  question_quota, question_count, token_version, role, created_at`;
 
 const publicUser = (u) => ({
   id: u.user_id,
@@ -16,6 +16,7 @@ const publicUser = (u) => ({
   avatarUrl: u.avatar_url,
   authProvider: u.auth_provider,
   hasPassword: Boolean(u.password),
+  role: u.role,                       // 'user' | 'super_admin'
   questionQuota: u.question_quota,
   questionCount: u.question_count,
   createdAt: u.created_at,

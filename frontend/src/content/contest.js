@@ -450,7 +450,6 @@ export const contest = {
     team: (n) => `TEAM ${n}`,
     starting: 'Ready when you are',
     perQuestion: (s) => `${s} seconds per question`,
-    unsaved: (n) => (n === 1 ? '1 question is not saved to your account yet.' : `${n} questions are not saved to your account yet.`),
     retry: 'Try again',
     startError: 'Could not start the contest.',
     rule: (n) => `first to ${n} correct wins`,

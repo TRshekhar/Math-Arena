@@ -16,6 +16,7 @@ import { pickDefaults } from '../../utils/accountPrefs';
 import { useApi } from '../../hooks/useApi';
 import { createContest } from '../../services/contests';
 import { saveGrading } from '../../utils/gradingSetting';
+import { saveSnapshot } from '../../utils/screenLocal';
 import { loadBank, uploadLocalQuestion } from '../../services/questionBank';
 import { contest } from '../../content/contest.js';
 import { ROUTES } from '../../config/routes';
@@ -25,8 +26,6 @@ import { cn } from '../../utils/cn';
 const copy = contest.dashboard;
 const setupCopy = copy.setup;
 const { min, max } = copy.nameLimits;
-// The API needs a PIN on every contest. A single-screen contest never uses it, so one is made up.
-const randomPin = () => String(Math.floor(Math.random() * 900000) + 100000);
 const whole = (value) => /^\d+$/.test(String(value).trim());
 const inRange = (value, low, high) => whole(value) && Number(value) >= low && Number(value) <= high;
 
@@ -36,7 +35,7 @@ export default function DashboardPage() {
   const toast = useToast();
   const [prefs, updatePrefs] = useAccountPrefs();
   const navigate = useNavigate();
-  const { mode, setMode, name, setName, questionIds, setQuestionIds, setup, setSetup, setCreated } = useContest();
+  const { mode, setMode, seconds, name, setName, questionIds, setQuestionIds, setup, setSetup, setCreated } = useContest();
   const isMulti = mode === 'multi';
   // On a single device only Versus is offered, and there is nobody to join, so no PIN is asked for.
   const contestType = isMulti ? setup.contestType : 'versus';
@@ -93,8 +92,9 @@ export default function DashboardPage() {
       return;
     }
 
-    // Questions kept on this device have to be uploaded first, because the server only knows its own.
-    const pending = chosenIds.map((id) => all.find((question) => question.id === id)).filter((question) => question.origin === 'local');
+    // A many-device contest keeps its questions on the server, so questions kept on this device are uploaded first.
+    // A single-screen contest keeps none: the app plays them from the bank, so nothing is uploaded.
+    const pending = !isMulti ? [] : chosenIds.map((id) => all.find((question) => question.id === id)).filter((question) => question.origin === 'local');
     const room = Math.max(0, (user?.questionQuota ?? contest.questions.maxTotal) - (bank.data?.server.length || 0));
     if (pending.length > room) {
       setServerError(copy.errors.quota(pending.length, room));
@@ -113,8 +113,9 @@ export default function DashboardPage() {
       const serverIds = chosenIds.map((id) => idMap.get(id) ?? id);
       setQuestionIds(serverIds);
 
-      const saved = await createContest({ title: name, contestType, deviceMode: isMulti ? 'multi' : 'single', pin: isMulti ? setup.pin : randomPin(), questionIds: serverIds, settings: isMulti ? setup : { ...setup, teamSize: '1', lockTeammates: false } });
+      const saved = await createContest({ title: name, contestType, deviceMode: isMulti ? 'multi' : 'single', pin: setup.pin, questionIds: serverIds, settings: setup });
       setCreated(saved);
+      if (!isMulti) saveSnapshot(saved?.id, { name: name.trim(), questionIds: serverIds, setup, seconds });
       saveGrading(saved?.id, setup.smartGrading !== false);
       if (prefs.remember) updatePrefs({ lastMode: mode, ...(isMulti ? { defaults: pickDefaults(setup) } : {}) });
       if (after === 'later') {
