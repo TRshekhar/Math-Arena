@@ -8,8 +8,7 @@
 */
 export const site = {
   brand: {
-    // name: 'BrainBlitz',
-    name: 'Medhavega',
+    name: 'BrainBlitz',
     tagline: 'Live quiz contests.',
   },
 

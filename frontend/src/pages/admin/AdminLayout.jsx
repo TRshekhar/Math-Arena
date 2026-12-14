@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import ErrorBoundary from '../../components/ui/ErrorBoundary.jsx';
 import Container from '../../components/ui/Container.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
 import { Loading, ErrorBlock } from '../../components/ui/StateBlock.jsx';
@@ -90,7 +91,9 @@ export default function AdminLayout() {
           ))}
         </nav>
         {showRange && <RangeBar value={range} onChange={setRange} timezone="IST" />}
-        <Outlet context={context} />
+        <ErrorBoundary resetKey={pathname}>
+          <Outlet context={context} />
+        </ErrorBoundary>
       </Container>
     </>
   );

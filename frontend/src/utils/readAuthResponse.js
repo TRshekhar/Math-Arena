@@ -30,5 +30,7 @@ export function readAuthResponse(data, fallbackEmail = '') {
   const name =
     (user && (user.name || user.fullName || user.full_name || user.username)) || nameFromEmail(email) || 'Player';
 
-  return { token, refreshToken, user: { ...user, name, email } };
+  // The role can sit beside the user rather than inside it ({ token, role, user }). Keep it either way.
+  const role = (user && user.role) || body.role || (data !== body ? data.role : undefined);
+  return { token, refreshToken, user: { ...user, name, email, ...(role ? { role } : {}) } };
 }

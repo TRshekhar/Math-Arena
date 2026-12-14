@@ -5,6 +5,7 @@ import Button from '../ui/Button.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { appNav, publicNav, visibleItems } from '../../config/navigation';
 import { ROUTES } from '../../config/routes';
+import { landingFor } from '../../utils/landingFor';
 import { initialsOf } from '../../utils/validators';
 import { useEntitlements } from '../../hooks/useEntitlements';
 import { admin } from '../../content/admin.js';
@@ -79,7 +80,7 @@ export default function Header({ variant = 'public' }) {
               ))}
             </nav>
             {user ? (
-              <Button to={ROUTES.home}>Open app</Button>
+              <Button to={landingFor(user)}>Open app</Button>
             ) : (
               <>
                 <Button to={ROUTES.login} variant="text">
