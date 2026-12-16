@@ -11,6 +11,7 @@ const { settingsInput } = require('../modules/contests/settings');
 const { duplicateContest } = require('../modules/contests/contests.service');
 const { manager } = require('./contestManager');
 const { joinLimiter, clientIp } = require('./joinLimiter');
+const metrics = require('../metrics');
 
 const id = z.coerce.number().int().positive();
 const team = z.union([z.literal(1), z.literal(2)]);
@@ -45,7 +46,11 @@ function initSockets(httpServer) {
     }
   });
 
-  io.on('connection', (socket) => registerHandlers(socket));
+  io.on('connection', (socket) => {
+    metrics.recordSocket('connection');
+    socket.on('disconnect', (reason) => metrics.recordSocket('disconnect', reason));
+    registerHandlers(socket);
+  });
   return io;
 }
 
@@ -66,6 +71,7 @@ function registerHandlers(socket) {
       } catch (err) {
         const { status, code, message, details } = normalizeError(err);
         if (status >= 500) console.error(`[socket ${event}]`, err);
+        metrics.recordError({ source: 'socket', status, code, route: event, message });
         reply({ ok: false, error: { code, message, details } });
       }
     });
@@ -179,8 +185,19 @@ function registerHandlers(socket) {
     code: z.string().trim().min(3).max(20),
     name: z.string().max(100),
     pin: z.string().max(100),
-  }), async ({ code, name, pin }) => {
+    deviceId: z.string().regex(/^[A-Za-z0-9_-]{8,64}$/).optional(), // random id kept in the player's browser, no personal data
+  }), async ({ code, name, pin, deviceId }) => {
+    try {
+      return await joinStep({ code, name, pin, deviceId });
+    } catch (err) {
+      metrics.recordSocket('join_failed', err.code ?? 'ERROR');
+      throw err;
+    }
+  });
+
+  const joinStep = async ({ code, name, pin, deviceId }) => {
     if (socket.data.participantId) throw new AppError(409, 'You are already in a contest', 'ALREADY_JOINED');
+    if (deviceId) socket.data.deviceId = deviceId;
     const ip = clientIp(socket);
     joinLimiter.assertAllowed(ip);
 
@@ -197,7 +214,7 @@ function registerHandlers(socket) {
       if (err.code === 'WRONG_PIN') joinLimiter.fail(ip);
       throw err;
     }
-  });
+  };
 
   // Reconnect after a refresh / network drop with the token received in `join:approved`.
   on('player:rejoin', z.object({ token: z.string().min(10) }), async ({ token }) => {

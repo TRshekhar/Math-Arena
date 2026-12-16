@@ -18,7 +18,7 @@ export default class ErrorBoundary extends Component {
 
   componentDidCatch(error) {
     // Keep the details for whoever opens the browser console.
-    console.error('[brainblitz] a page crashed while drawing:', error);
+    console.error('[medhavega] a page crashed while drawing:', error);
   }
 
   render() {

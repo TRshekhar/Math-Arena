@@ -30,7 +30,7 @@ async function runOnce() {
   // 2b. Single-screen contests have no socket to tell us the organizer left: cancel the abandoned ones.
   try {
     const { rowCount } = await query(
-      `UPDATE history SET status = 'cancelled', ended_at = now()
+      `UPDATE history SET status = 'cancelled', ended_at = now(), end_reason = 'abandoned'
         WHERE status = 'live' AND device_mode = 'single'
           AND started_at < now() - make_interval(hours => $1)`,
       [env.SINGLE_SCREEN_STALE_HOURS],
@@ -38,6 +38,22 @@ async function runOnce() {
     if (rowCount) console.log(`[maintenance] cancelled ${rowCount} abandoned single-screen contest(s)`);
   } catch (err) {
     console.error('[maintenance] stale single-screen:', err.message);
+  }
+
+  // 2c. Keep the analytics tables small: delete rows older than the retention settings.
+  try {
+    const metricsDays = env.METRICS_RETENTION_DAYS;
+    const eventsDays = env.EVENTS_RETENTION_DAYS;
+    const jobs = [
+      ['request_metrics', 'minute', metricsDays], ['socket_metrics', 'minute', metricsDays], ['system_samples', 'sampled_at', metricsDays],
+      ['app_events', 'created_at', eventsDays], ['app_errors', 'last_seen', eventsDays],
+    ];
+    for (const [table, col, days] of jobs) {
+      const { rowCount } = await query(`DELETE FROM ${table} WHERE ${col} < now() - make_interval(days => $1)`, [days]);
+      if (rowCount) console.log(`[maintenance] removed ${rowCount} old row(s) from ${table}`);
+    }
+  } catch (err) {
+    console.error('[maintenance] analytics retention:', err.message);
   }
 
   // 3. Re-measure the "ideal answer time" of questions used in recently finished contests.

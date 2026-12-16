@@ -17,6 +17,7 @@ export const contact = {
     send: 'Send message',
     emailCard: 'Email us',
     privacyCard: 'Privacy requests',
+    phoneCard: 'Call us',
     copy: 'Copy',
   },
   errors: {

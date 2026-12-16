@@ -89,7 +89,7 @@ async function end(userId, id, { winner, teamNames }) {
     }
   }
   const { rows } = await query(
-    `UPDATE history SET status = 'finished', ended_at = now(), winner = $3, settings = $4::jsonb
+    `UPDATE history SET status = 'finished', ended_at = now(), end_reason = 'completed', winner = $3, settings = $4::jsonb
       WHERE contest_id = $1 AND user_id = $2 AND status = 'live' RETURNING *`,
     [id, userId, winner, JSON.stringify(settings)],
   );
@@ -102,7 +102,7 @@ async function cancel(userId, id) {
   const row = await requireSingle(userId, id);
   if (row.status !== 'live') throw new AppError(409, 'Only a live contest can be cancelled', 'BAD_STATE');
   const { rows } = await query(
-    "UPDATE history SET status = 'cancelled', ended_at = now() WHERE contest_id = $1 AND status = 'live' RETURNING *",
+    "UPDATE history SET status = 'cancelled', ended_at = now(), end_reason = 'ended_by_organiser' WHERE contest_id = $1 AND status = 'live' RETURNING *",
     [id],
   );
   if (!rows[0]) throw new AppError(409, 'This contest is no longer live', 'BAD_STATE');

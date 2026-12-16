@@ -23,13 +23,13 @@ export function useLiveContest(contestId) {
     // for a contest that is already open.
     const sync = async () => {
       const take = (snapshot) => {
-        console.debug('[brainblitz] contest snapshot', snapshot);
+        console.debug('[medhavega] contest snapshot', snapshot);
         dispatch({ type: 'snapshot', payload: snapshot });
       };
       try {
         take(await call(socket, 'admin:open', { contestId }));
       } catch (openError) {
-        console.debug('[brainblitz] admin:open refused:', openError.code, openError.message);
+        console.debug('[medhavega] admin:open refused:', openError.code, openError.message);
         try {
           take(await call(socket, 'admin:state', { contestId }));
         } catch {
@@ -38,8 +38,8 @@ export function useLiveContest(contestId) {
       }
     };
 
-    // Shows every event this screen receives in the browser console (filter on "brainblitz").
-    const trace = (event, payload) => console.debug('[brainblitz] event', event, payload);
+    // Shows every event this screen receives in the browser console (filter on "medhavega").
+    const trace = (event, payload) => console.debug('[medhavega] event', event, payload);
     socket.onAny(trace);
 
     const stop = listen(socket, {

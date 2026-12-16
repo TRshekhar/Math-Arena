@@ -7,6 +7,7 @@ const { createApp } = require('./app');
 const { initSockets } = require('./sockets');
 const { manager } = require('./sockets/contestManager');
 const { startMaintenance } = require('./jobs/maintenance');
+const metrics = require('./metrics');
 
 async function main() {
   // ---- 1. the database must be reachable and migrated ------------------------
@@ -23,8 +24,10 @@ async function main() {
   }
 
   // ---- 2. one HTTP server shared by Express (REST + static pages) and Socket.io ----
-  const server = http.createServer(createApp());
-  const io = initSockets(server);
+  let io = null;
+  const liveStats = () => manager.liveStats(io);
+  const server = http.createServer(createApp({ liveStats }));
+  io = initSockets(server);
 
   // Contests left "live" by a crash can never continue.
   if (env.CANCEL_ORPHAN_CONTESTS_ON_BOOT) {
@@ -32,6 +35,7 @@ async function main() {
     if (cancelled) console.log(`Marked ${cancelled} unfinished contest(s) from the previous run as cancelled`);
   }
   startMaintenance();
+  metrics.start({ liveStats });
 
   server.listen(env.PORT, env.HOST, () => {
     console.log(`BrainBlitz backend listening on http://${env.HOST}:${env.PORT} (${env.NODE_ENV})`);
@@ -55,6 +59,7 @@ async function main() {
 
     try {
       await manager.shutdown();                     // ends every open contest and saves it
+      await metrics.stop();                         // writes the last minute of metrics
       await new Promise((resolve) => io.close(resolve)); // closes sockets and the HTTP server
       await pool.end();
       process.exit(0);

@@ -1,5 +1,5 @@
 /*
-  Terms of Service content, generated from the BrainBlitz Terms and Privacy Policy draft.
+  Terms of Service content, generated from the Medhavega Terms and Privacy Policy draft.
   Tokens such as {{operator.name}} are filled from config/site.js.
   Edit wording here. Edit facts (names, emails, dates) in config/site.js.
 */
@@ -306,6 +306,10 @@ export const terms = {
             {
               "label": "Email",
               "value": "{{contact.supportEmail}}"
+            },
+            {
+              "label": "Phone",
+              "value": "{{contact.phone}}"
             },
             {
               "label": "Country",

@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { env } = require('../../config/env');
 const { query, withTransaction } = require('../../db/pool');
+const { recordEventSafe } = require('../track/events');
 const { AppError } = require('../../utils/AppError');
 const { hashPassword } = require('../../utils/password');
 const { normalizeSettings, capacityOf } = require('./settings');
@@ -127,6 +128,17 @@ async function insertContest({ userId, type, deviceMode, title, settings, pinHas
   throw new AppError(500, 'Could not allocate a join code, please try again', 'CODE_ALLOC');
 }
 
+/** Records the "first contest created" funnel event when this was the user's very first contest. Best effort. */
+function recordFirstContest(userId) {
+  query(
+    `SELECT u.signup_source, (SELECT count(*) FROM (SELECT 1 FROM history WHERE user_id = $1 LIMIT 2) x) AS n
+       FROM users u WHERE u.user_id = $1`,
+    [userId],
+  ).then(({ rows }) => {
+    if (rows[0] && Number(rows[0].n) === 1) recordEventSafe({ event: 'first_contest_created', userId, source: rows[0].signup_source });
+  }).catch((err) => console.error('[events]', err.message));
+}
+
 async function createContest(userId, { title, contestType, deviceMode = 'multi', pin, questionIds, settings }) {
   const single = deviceMode === 'single'; // played on one screen: only title, times, team names and winner are kept
   if (!single) await assertQuestionsOwned({ query }, userId, questionIds);
@@ -139,6 +151,7 @@ async function createContest(userId, { title, contestType, deviceMode = 'multi',
     pinHash: single ? null : await hashPassword(pin),
     questionIds: single ? [] : questionIds,
   });
+  recordFirstContest(userId); // analytics: the funnel's last step
   return getContest(userId, id);
 }
 
@@ -197,7 +210,7 @@ async function updateContest(userId, id, patch) {
 async function cancelContest(userId, id) {
   const row = await requireOwned(userId, id);
   if (row.status !== 'scheduled') throw new AppError(409, 'Only scheduled contests can be cancelled', 'BAD_STATE');
-  await query("UPDATE history SET status = 'cancelled', ended_at = now() WHERE contest_id = $1", [id]);
+  await query("UPDATE history SET status = 'cancelled', ended_at = now(), end_reason = 'ended_by_organiser' WHERE contest_id = $1", [id]);
 }
 
 /** Copy of a contest (same questions and settings) with a fresh join code, for running a parallel contest. */

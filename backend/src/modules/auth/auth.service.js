@@ -5,6 +5,7 @@ const { AppError } = require('../../utils/AppError');
 const { hashPassword, verifyPassword, randomToken, sha256 } = require('../../utils/password');
 const { signAccessToken, signRefreshToken, verifyRefreshToken } = require('../../utils/tokens');
 const { sendPasswordResetEmail } = require('../../utils/mailer');
+const { cleanSource, recordEventSafe } = require('../track/events');
 
 const USER_COLS = `user_id, email, password, name, avatar_url, auth_provider, google_id,
   question_quota, question_count, token_version, role, created_at`;
@@ -28,13 +29,16 @@ const session = (u) => ({
   refreshToken: signRefreshToken(u),
 });
 
-async function signup({ name, email, password }) {
+async function signup({ name, email, password, utmSource }) {
   const hash = await hashPassword(password);
+  const source = cleanSource(utmSource);
   try {
     const { rows } = await query(
-      `INSERT INTO users (email, password, name) VALUES ($1, $2, $3) RETURNING ${USER_COLS}`,
-      [email, hash, name],
+      `INSERT INTO users (email, password, name, signup_source, last_login_at, last_active_at)
+       VALUES ($1, $2, $3, $4, now(), now()) RETURNING ${USER_COLS}`,
+      [email, hash, name, source],
     );
+    recordEventSafe({ event: 'signup_done', userId: rows[0].user_id, source });
     return session(rows[0]);
   } catch (err) {
     if (err.code === '23505') throw new AppError(409, 'An account with this email already exists', 'EMAIL_TAKEN');
@@ -49,6 +53,7 @@ async function login({ email, password }) {
   if (!user || !(await verifyPassword(password, user.password))) {
     throw new AppError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
   }
+  await query('UPDATE users SET last_login_at = now(), last_active_at = now() WHERE user_id = $1', [user.user_id]);
   return session(user);
 }
 
@@ -64,6 +69,7 @@ async function refresh(refreshToken) {
   if (!user || user.token_version !== claims.tokenVersion) {
     throw new AppError(401, 'Refresh token is no longer valid', 'INVALID_REFRESH');
   }
+  await query('UPDATE users SET last_active_at = now() WHERE user_id = $1', [user.user_id]);
   return session(user);
 }
 
@@ -111,7 +117,7 @@ async function resetPassword({ token, password }) {
 let googleClient = null;
 
 /** The frontend obtains a Google ID token (Google Identity Services) and posts it here. */
-async function googleLogin(idToken) {
+async function googleLogin(idToken, utmSource) {
   if (!env.GOOGLE_CLIENT_ID) throw new AppError(501, 'Google sign-in is not configured', 'OAUTH_DISABLED');
   googleClient ??= new OAuth2Client(env.GOOGLE_CLIENT_ID);
 
@@ -129,6 +135,7 @@ async function googleLogin(idToken) {
   const email = payload.email.toLowerCase();
   const found = await query(`SELECT ${USER_COLS} FROM users WHERE google_id = $1 OR lower(email) = $2`, [payload.sub, email]);
   let user = found.rows.find((u) => u.google_id === payload.sub) ?? found.rows[0];
+  let created = false;
 
   if (user) {
     if (user.google_id !== payload.sub) {
@@ -142,12 +149,15 @@ async function googleLogin(idToken) {
     }
   } else {
     const ins = await query(
-      `INSERT INTO users (email, name, auth_provider, google_id, avatar_url)
-       VALUES ($1, $2, 'google', $3, $4) RETURNING ${USER_COLS}`,
-      [email, (payload.name || email.split('@')[0]).slice(0, 100), payload.sub, payload.picture ?? null],
+      `INSERT INTO users (email, name, auth_provider, google_id, avatar_url, signup_source)
+       VALUES ($1, $2, 'google', $3, $4, $5) RETURNING ${USER_COLS}`,
+      [email, (payload.name || email.split('@')[0]).slice(0, 100), payload.sub, payload.picture ?? null, cleanSource(utmSource)],
     );
     user = ins.rows[0];
+    created = true;
   }
+  await query('UPDATE users SET last_login_at = now(), last_active_at = now() WHERE user_id = $1', [user.user_id]);
+  if (created) recordEventSafe({ event: 'signup_done', userId: user.user_id, source: cleanSource(utmSource) });
   return session(user);
 }
 

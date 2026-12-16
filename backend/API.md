@@ -31,7 +31,8 @@ Response (no envelope): `{ "status": "ok", "uptime": 95 }` (uptime in seconds), 
 ### POST `/api/auth/signup`
 Request:
 ```json
-{ "name": "Om Prakash", "email": "om@example.com", "password": "min length from PASSWORD_MIN_LENGTH, max 72" }
+{ "name": "Om Prakash", "email": "om@example.com", "password": "min length from PASSWORD_MIN_LENGTH, max 72",
+  "utm_source": "instagram" }   // optional: where the user came from (also `utmSource`); same field on POST /api/auth/google
 ```
 Response 201 `data`: [Session](#session-object)
 
@@ -372,6 +373,49 @@ Response 200 `data`: the object above with status `finished`. 400 if the winner 
 `live` → `cancelled`. Request: no body. Response 200 `data`: the object above.
 
 **Housekeeping:** a live single-screen contest survives a server restart. One that is never ended is cancelled automatically after `SINGLE_SCREEN_STALE_HOURS` (default 12) by the maintenance job.
+
+---
+
+## 9. Website tracking — `POST /api/track` (public)
+
+Lets the website record the top of the sign-up funnel. No login, rate limited (`TRACK_RATE_LIMIT_PER_MINUTE` per IP), batched (`TRACK_MAX_BATCH` events per call).
+
+```json
+{ "events": [
+  { "event": "visit",          "visitorId": "k3j2h4g5f6d7", "source": "instagram" },
+  { "event": "signup_started", "visitorId": "k3j2h4g5f6d7", "source": "instagram" }
+] }
+```
+A single event object (no `events` array) is also accepted. Reply `202 { "success": true, "data": { "accepted": 2 } }`.
+
+- `event`: only `visit` or `signup_started` can be sent from the browser.
+- `visitorId`: random id the website keeps in the browser (8–64 letters, digits, `_` or `-`). No personal data.
+- `source`: the `utm_source`, lowercase letters, digits, `_`, `.`, `-` (max 40). Missing or invalid becomes `direct`.
+- `signup_done` and `first_contest_created` are recorded by the server itself, so nobody can fake a conversion.
+- Sign-up source: send `utm_source` (or `utmSource`) in the body of `POST /api/auth/signup` and `POST /api/auth/google`. It is stored in `users.signup_source`.
+
+---
+
+## 10. Super admin — `/api/admin` 🔒 (role `super_admin`)
+
+Needs `Authorization: Bearer <token>` of a user whose `users.role` is `super_admin` (otherwise `403 FORBIDDEN`).
+All reports take `?from=YYYY-MM-DD&to=YYYY-MM-DD` (both days included, days bucketed in **Asia/Kolkata**, `REPORT_TIMEZONE`). Default is the last 30 days, the longest range is 366 days. Reports are cached for 60 seconds (`X-Cache: HIT|MISS`), run with a 5-second statement timeout, and at most 2 report queries run at the same time.
+
+| Route | Shows |
+|---|---|
+| `GET /api/admin/growth` | `daily[]` new users, active organisers, contests created · `activeNow` (total users, DAU, WAU, MAU from `last_active_at`) · `retention.cohorts[]` weekly signup cohorts with `weeks[0..8]` `{ active, rate }` · `activation` (first contest within 7 days) |
+| `GET /api/admin/funnel?source=` | `steps`: `visits`, `signupStarted`, `signedUp`, `firstContest` plus the step-to-step rates. `source` is optional |
+| `GET /api/admin/sources` | the same steps per source (`direct`, `instagram` …), most visits first |
+| `GET /api/admin/contestants` | `daily[]` players, unique and returning devices, answer rate · `totals` · `join` (requests, failed by code, approved, `successRate`) · `completion` (finished / left / kicked, `rate`) · `answers` (answer rate, speed-tag mix) |
+| `GET /api/admin/health` | `requests` and `daily[]` (requests, error rate, median, p95, slow > 1 s) · `slowestRoutes` · `sockets` (connections, join failures, disconnect reasons) · `system[]` (memory, event-loop delay, peak sockets) · `now` (uptime, database ping, memory, open contests, sockets; always fresh) |
+| `GET /api/admin/errors?kind=server\|client\|all&limit=25` | most frequent errors: `source`, `status`, `code`, `route`, `message` (numbers masked as `#`), `count`, `firstSeen`, `lastSeen`. Default `kind=server` (5xx and unexpected socket errors) |
+| `GET /api/admin/live` | contests open right now with players, connected players, pending requests, phase, host; never cached |
+
+Notes
+- Active organiser = a user who created a contest that day.
+- Funnel visits and sign-up starts are counted per visitor id, sign-ups and first contests per user, so the steps are period totals, not one tracked group of people.
+- Request, socket and system metrics are kept `METRICS_RETENTION_DAYS` (30); events and errors `EVENTS_RETENTION_DAYS` (90). Older rows are deleted by the maintenance job.
+- Median and p95 are estimated from duration buckets (≤50, 100, 250, 500, 1000, 2500 ms, over).
 
 ---
 

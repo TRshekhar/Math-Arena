@@ -9,6 +9,15 @@ const { buildResults } = require('../modules/results/results.service');
 const { normalizeSettings, capacityOf } = require('../modules/contests/settings');
 const { Participant } = require('./Participant');
 const { normalizeAnswer, judge, pointsFor } = require('./scoring');
+const metrics = require('../metrics');
+
+// How a contest ended (the reason strings used in this file) -> history.end_reason
+const END_REASONS = {
+  completed: 'completed', time_up: 'completed', all_finished: 'completed',
+  ended_by_organizer: 'ended_by_organiser',
+  organizer_left: 'abandoned',
+};
+const endReasonOf = (reason) => END_REASONS[reason] ?? 'auto_ended';
 
 const now = () => Date.now();
 const clamp = (n, lo, hi) => Math.min(hi, Math.max(lo, n));
@@ -66,6 +75,7 @@ class Contest {
     this.pauseTimer = null;
     this.test = null;              // self-paced test settings (see selfPaced.js), null in a normal contest
     this.reports = [];             // "Report question" entries of a self-paced test
+    this.peak = 0;                 // most players in the contest at the same time
     this.hands = new Map();        // participantId -> { id, participantId, name, team, message, state, raisedAt, loweredAt, loweredBy }
     this.handSeq = 0;
     this.advanceAt = null;         // when the auto-advance after a result fires (so a pause can keep the remaining time)
@@ -159,6 +169,7 @@ class Contest {
     if (this.pending.size >= env.MAX_PENDING_REQUESTS) throw new AppError(429, 'Too many waiting requests', 'BUSY');
     if (this.activeCount() >= this.capacity) throw new AppError(409, 'This contest is full', 'FULL');
 
+    metrics.recordSocket('join_request');
     this.requestSeq += 1;
     const request = { id: `r${this.requestSeq}`, name: clean, socketId: socket.id, at: now() };
     this.pending.set(request.id, request);
@@ -180,6 +191,7 @@ class Contest {
     const r = this.pending.get(requestId);
     if (!r) throw new AppError(404, 'Join request not found', 'NOT_FOUND');
     this.pending.delete(requestId);
+    metrics.recordSocket('join_rejected');
     this.io.to(r.socketId).emit('join:rejected', { reason });
     this.toAdmin('join:request:withdrawn', { requestId, pendingCount: this.pending.size });
   }
@@ -201,8 +213,8 @@ class Contest {
       }
 
       const { rows } = await query(
-        'INSERT INTO history_participants (contest_id, display_name, team) VALUES ($1, $2, $3) RETURNING participant_id',
-        [this.id, r.name, team],
+        'INSERT INTO history_participants (contest_id, display_name, team, device_id) VALUES ($1, $2, $3, $4) RETURNING participant_id',
+        [this.id, r.name, team, sock.data.deviceId ?? null],
       );
       this.pending.delete(requestId);
 
@@ -210,6 +222,8 @@ class Contest {
       p.socketId = sock.id;
       p.connected = true;
       this.participants.set(p.id, p);
+      this.peak = Math.max(this.peak, this.activeCount());
+      metrics.recordSocket('join_approved');
       this.bind(sock, p);
 
       sock.emit('join:approved', {
@@ -271,7 +285,10 @@ class Contest {
     this.unbind(sock);
     p.socketId = null;
 
-    this.queueDb(() => query('UPDATE history_participants SET kicked_at = now() WHERE participant_id = $1', [participantId]));
+    this.queueDb(() => query(
+      "UPDATE history_participants SET kicked_at = now(), status = $2 WHERE participant_id = $1",
+      [participantId, left ? 'left' : 'kicked'],
+    ));
     this.toAdmin(left ? 'participant:left' : 'participant:kicked', {
       participantId,
       name: p.name,
@@ -713,8 +730,15 @@ class Contest {
     try {
       await this.dbChain; // let the last answers/scores reach the database first
       await query(
-        'UPDATE history SET status = $2, ended_at = now(), winner = $3 WHERE contest_id = $1',
-        [this.id, wasLive ? 'finished' : 'cancelled', wasLive ? this.computeWinner() : null],
+        'UPDATE history SET status = $2, ended_at = now(), winner = $3, end_reason = $4, peak_participants = $5 WHERE contest_id = $1',
+        [this.id, wasLive ? 'finished' : 'cancelled', wasLive ? this.computeWinner() : null, endReasonOf(reason), this.peak],
+      );
+      // Everybody still inside when the contest ended: finished (it ran to its end) or left (it never started).
+      await query(
+        `UPDATE history_participants
+            SET status = $2, finished_at = CASE WHEN $2 = 'finished' THEN now() END
+          WHERE contest_id = $1 AND status = 'joined'`,
+        [this.id, wasLive ? 'finished' : 'left'],
       );
     } catch (err) {
       console.error(`[contest ${this.id}] could not save the end state: ${err.message}`);

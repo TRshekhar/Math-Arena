@@ -272,6 +272,7 @@ module.exports = {
     if (t.finished) return;
     this.stopFocusClock(p);
     t.finished = true;
+    this.queueDb(() => query("UPDATE history_participants SET status = 'finished', finished_at = now() WHERE participant_id = $1 AND status = 'joined'", [p.id]));
     this.emitProgress(p);
     this.pushState(p);
     this.checkAllFinished();

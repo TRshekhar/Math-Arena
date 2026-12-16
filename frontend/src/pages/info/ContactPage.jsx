@@ -102,6 +102,7 @@ export default function ContactPage() {
         <div className="flex flex-col gap-4">
           <AddressCard title={contact.labels.emailCard} token="{{contact.supportEmail}}" />
           <AddressCard title={contact.labels.privacyCard} token="{{contact.privacyEmail}}" />
+          <AddressCard title={contact.labels.phoneCard} token="{{contact.phone}}" />
         </div>
       </Container>
     </>

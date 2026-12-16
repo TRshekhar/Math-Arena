@@ -18,11 +18,15 @@ const { publicRouter: publicContestRoutes } = contestRoutes;
 const historyRoutes = require('./modules/history/history.routes');
 const resultsRoutes = require('./modules/results/results.routes');
 const screenRoutes = require('./modules/screen/screen.routes');
+const trackRoutes = require('./modules/track/track.routes');
+const { createAdminRouter } = require('./modules/admin/admin.routes');
+const { requestMetrics } = require('./middleware/requestMetrics');
 
 const here = __dirname;
 const publicDir = path.resolve(here, '../public');
 
-function createApp() {
+/** liveStats() = what is open right now (contests, sockets); used by the super-admin pages. */
+function createApp({ liveStats } = {}) {
   const app = express();
 
   app.set('trust proxy', env.TRUST_PROXY);
@@ -37,6 +41,7 @@ function createApp() {
   }));
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
   app.use(compression());
+  app.use(requestMetrics);                                // route / status / duration, rolled up per minute
   if (env.LOG_FORMAT !== 'none') app.use(morgan(env.LOG_FORMAT));
   app.use(express.json({ limit: env.BODY_LIMIT }));
 
@@ -59,6 +64,8 @@ function createApp() {
 
   // ---- REST API -------------------------------------------------------------
   app.use('/api', apiLimiter);
+  app.use('/api/track', trackRoutes);                     // public: website visits and sign-up starts, rate limited, batched
+  app.use('/api/admin', createAdminRouter({ liveStats })); // super admin only: growth, funnel, contestants, health, errors, live
   app.use('/api/auth', authLimiter, authRoutes);          // signup, login, refresh, forgot/reset password, google
   app.use('/api/profile', profileRoutes);                 // profile settings / updation          (JWT)
   app.use('/api/questions', questionRoutes);              // add, update, delete, display, soft-deleted list (JWT)
