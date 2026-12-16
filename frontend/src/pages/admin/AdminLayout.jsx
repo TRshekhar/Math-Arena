@@ -3,16 +3,14 @@ import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import ErrorBoundary from '../../components/ui/ErrorBoundary.jsx';
 import Container from '../../components/ui/Container.jsx';
 import PageHeader from '../../components/ui/PageHeader.jsx';
-import { Loading, ErrorBlock } from '../../components/ui/StateBlock.jsx';
 import { Input } from '../../components/ui/Input.jsx';
-import { useApi } from '../../hooks/useApi';
+import { useAuth } from '../../context/AuthContext';
 import { usePageTitle } from '../../hooks/usePageTitle';
-import { checkAdmin } from '../../services/admin';
 import { ROUTES } from '../../config/routes';
 import { admin } from '../../content/admin.js';
 import { cn } from '../../utils/cn';
 
-const TABS = [ROUTES.admin, ROUTES.adminUsers, ROUTES.adminContests, ROUTES.adminLevels, ROUTES.adminAudit];
+const TABS = [ROUTES.admin, ROUTES.adminFunnel, ROUTES.adminContestants, ROUTES.adminHealth, ROUTES.adminErrors, ROUTES.adminLive];
 const today = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }); // YYYY-MM-DD
 const daysAgo = (n) => {
   const d = new Date(`${today()}T00:00:00Z`);
@@ -50,35 +48,31 @@ function RangeBar({ value, onChange, timezone }) {
 }
 
 export default function AdminLayout() {
-  usePageTitle('Admin');
+  usePageTitle('Dashboard');
   const { pathname } = useLocation();
-  const access = useApi(checkAdmin, []);
+  const { user } = useAuth();
   const [range, setRange] = useState(() => ({ preset: '30', from: daysAgo(29), to: today() }));
   const context = useMemo(() => ({ range }), [range]);
 
-  if (access.loading) return <Container className="pt-10"><Loading label={admin.denied.check} /></Container>;
-  if (access.error) {
-    const refused = /super admin|forbidden|not available/i.test(access.error);
+  // The server is the real gate (every report answers 403 to anyone else). This only avoids showing a page that cannot load.
+  if (user?.role !== 'super_admin') {
     return (
       <Container className="pt-10">
-        {refused ? (
-          <div className="max-w-md rounded-lg border border-line bg-surface p-6">
-            <h1 className="text-2xl">{admin.denied.title}</h1>
-            <p className="mt-2 text-muted">{admin.denied.body}</p>
-          </div>
-        ) : (
-          <ErrorBlock message={access.error} onRetry={access.reload} />
-        )}
+        <div className="max-w-md rounded-lg border border-line bg-surface p-6">
+          <h1 className="text-2xl">{admin.denied.title}</h1>
+          <p className="mt-2 text-muted">{admin.denied.body}</p>
+        </div>
       </Container>
     );
   }
 
-  const showRange = [ROUTES.admin, ROUTES.adminContests].some((path) => pathname === path || pathname === `${path}/`);
+  // The live screen is always "now", so it has no period.
+  const showRange = !pathname.startsWith(ROUTES.adminLive);
   return (
     <>
       <PageHeader eyebrow={admin.eyebrow} title={admin.title} subtitle={admin.subtitle} />
       <Container className="flex flex-col gap-5">
-        <nav aria-label="Admin" className="-mx-1 flex gap-1 overflow-x-auto px-1">
+        <nav aria-label="Dashboard" className="-mx-1 flex gap-1 overflow-x-auto px-1">
           {admin.tabs.map((tab, i) => (
             <NavLink
               key={tab.key}

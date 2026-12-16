@@ -3,6 +3,7 @@ import { api, ApiError, tokenStore } from './api';
 import { useMockApi } from '../config/env';
 import { nameFromEmail } from '../utils/validators';
 import { readAuthResponse } from '../utils/readAuthResponse';
+import { currentSource } from './track';
 
 const SESSION_KEY = 'bb_session';
 
@@ -77,7 +78,9 @@ export async function signup({ name, email, password, consent }) {
     await pause(400);
     return { name, email, consent, createdAt: new Date().toISOString() };
   }
-  const user = finishAuth(await api.post(PATHS.signup, { name, email, password }), email);
+  // utm_source (from the link the person came through) is stored with the new account for the sign-up reports.
+  const source = currentSource();
+  const user = finishAuth(await api.post(PATHS.signup, { name, email, password, ...(source ? { utm_source: source } : {}) }), email);
   return { ...user, name: user.name || name, consent };
 }
 
@@ -96,7 +99,8 @@ export async function googleLogin({ credential, consent }) {
     await pause(400);
     return { name: 'Google User', email: 'google.user@example.com', consent, createdAt: new Date().toISOString() };
   }
-  const data = await api.post(PATHS.google, { [GOOGLE_TOKEN_FIELD]: credential });
+  const source = currentSource();
+  const data = await api.post(PATHS.google, { [GOOGLE_TOKEN_FIELD]: credential, ...(source ? { utm_source: source } : {}) });
   return { ...finishAuth(data, ''), consent };
 }
 

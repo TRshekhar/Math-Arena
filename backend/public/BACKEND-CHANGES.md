@@ -125,3 +125,12 @@ In the organiser's test screen, a test with timing `both` now has a second contr
 ## New: Smart answer matching switch
 
 See `GRADING.md` in `backend-grading.zip`: `settings.smartGrading` (boolean) and `strict` in the grader.
+
+
+## Player page: device id (join.js)
+
+`join.js` now sends `deviceId` with `player:join`: a random 16-character id kept in the player's browser
+(`localStorage` key `bb_device_id`, letters and digits only, no personal data). Your server already accepts it
+(SOCKETS.md, `player:join`) and saves it on `history_participants.device_id`, which the Contestants report uses to count
+different and returning players. If browser storage is blocked, no id is sent and the player simply is not counted as a device.
+Add a line to your Privacy page saying a random id is kept in the player's browser to count different players.

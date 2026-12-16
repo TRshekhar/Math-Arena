@@ -9,12 +9,16 @@ const auth = require('./auth.service');
 const email = z.string().trim().toLowerCase().email().max(254);
 const password = z.string().min(env.PASSWORD_MIN_LENGTH).max(72);
 
+// Optional marketing source sent with sign-up: utm_source (or utmSource).
+const utm = { utm_source: z.string().max(100).optional(), utmSource: z.string().max(100).optional() };
+const sourceOf = (b) => b.utm_source ?? b.utmSource;
+
 const router = Router();
 
 router.post(
   '/signup',
-  validate({ body: z.object({ name: z.string().trim().min(2).max(100), email, password }) }),
-  asyncHandler(async (req, res) => ok(res, await auth.signup(req.body), 201)),
+  validate({ body: z.object({ name: z.string().trim().min(2).max(100), email, password, ...utm }) }),
+  asyncHandler(async (req, res) => ok(res, await auth.signup({ ...req.body, utmSource: sourceOf(req.body) }), 201)),
 );
 
 router.post(
@@ -49,8 +53,8 @@ router.post(
 
 router.post(
   '/google',
-  validate({ body: z.object({ idToken: z.string().min(20) }) }),
-  asyncHandler(async (req, res) => ok(res, await auth.googleLogin(req.body.idToken))),
+  validate({ body: z.object({ idToken: z.string().min(20), ...utm }) }),
+  asyncHandler(async (req, res) => ok(res, await auth.googleLogin(req.body.idToken, sourceOf(req.body)))),
 );
 
 router.post(

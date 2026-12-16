@@ -1,3 +1,4 @@
+import { trackSignupStarted } from '../../services/track';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Card from '../../components/ui/Card.jsx';
@@ -94,7 +95,7 @@ export default function AuthForm({ mode }) {
     <Card className="p-6 sm:p-8">
       <h1 className="mb-6 text-[1.75rem] leading-tight">{copy.title}</h1>
 
-      <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+      <form ref={formRef} onSubmit={onSubmit} onFocusCapture={isSignup ? trackSignupStarted : undefined} noValidate className="flex flex-col gap-4">
         {isSignup && (
           <Input
             id="signup-name"

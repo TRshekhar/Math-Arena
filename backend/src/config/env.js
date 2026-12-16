@@ -123,6 +123,16 @@ const schema = z.object({
   SOCKET_MAX_PAYLOAD_BYTES: num(100000, { min: 1000 }),
 
   // Maintenance
+  // ---- analytics / super-admin dashboard ----
+  REPORT_TIMEZONE: str('Asia/Kolkata'),               // reports bucket days in this time zone
+  METRICS_ENABLED: bool(true),                        // request / socket / system metrics and error counts
+  METRICS_RETENTION_DAYS: num(30, { min: 1 }),        // request_metrics, socket_metrics, system_samples
+  EVENTS_RETENTION_DAYS: num(90, { min: 1 }),         // app_events, app_errors
+  TRACK_RATE_LIMIT_PER_MINUTE: num(60, { min: 1 }),   // POST /api/track, per IP
+  TRACK_MAX_BATCH: num(20, { min: 1, max: 100 }),     // events per POST /api/track
+  ADMIN_QUERY_TIMEOUT_MS: num(5000, { min: 500 }),    // statement_timeout of every /api/admin query
+  ADMIN_CACHE_SECONDS: num(60, { min: 0 }),           // /api/admin answers are cached this long (0 = off)
+  ADMIN_MAX_CONCURRENT_QUERIES: num(2, { min: 1 }),   // report queries running at the same time
   ENABLE_MAINTENANCE_JOBS: bool(true),
   MAINTENANCE_INTERVAL_HOURS: num(24, { min: 1 }),
   PARTITIONS_MONTHS_AHEAD: num(3, { min: 1, max: 24 }),

@@ -84,7 +84,7 @@ export const contest = {
       title: 'Import questions from Excel',
       intro: 'Use an .xlsx file with one question per row. The first row must hold the column names.',
       template: 'Download template',
-      templateFile: 'brainblitz-questions-template.xlsx',
+      templateFile: 'medhavega-questions-template.xlsx',
       choose: 'Choose .xlsx file',
       room: (n) =>
         n > 0
@@ -446,7 +446,7 @@ export const contest = {
     loadError: 'Could not load the questions.',
     multiTitle: 'Multi-device play is not connected yet',
     multiText: 'Live play for many devices runs over sockets. Single-device Versus is ready to play.',
-    kicker: (n) => `BRAINBLITZ · VERSUS · ${n} QUESTIONS`,
+    kicker: (n) => `MEDHAVEGA · VERSUS · ${n} QUESTIONS`,
     team: (n) => `TEAM ${n}`,
     starting: 'Ready when you are',
     perQuestion: (s) => `${s} seconds per question`,

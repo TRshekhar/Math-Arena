@@ -24,6 +24,20 @@ class ContestManager {
 
   getByCode(code) { return this.byCode.get(String(code ?? '').trim().toUpperCase()); }
 
+  /** For the super-admin "live" page and the system samples: what is running right now (from memory). */
+  liveStats(io = this.io) {
+    return {
+      connectedSockets: io?.engine?.clientsCount ?? 0,
+      contests: this.openContests().map((c) => ({
+        contestId: c.id, hostId: c.hostId, title: c.title, type: c.type, status: c.status, phase: c.phase,
+        paused: Boolean(c.paused), selfPaced: Boolean(c.test),
+        players: c.activeCount(),
+        connectedPlayers: c.activeParticipants().filter((p) => p.connected).length,
+        pending: c.pending.size,
+      })),
+    };
+  }
+
   /** Contests that have not ended yet (an ended one stays in memory briefly for late results). */
   openContests() { return [...this.byId.values()].filter((c) => c.status !== 'ended'); }
 
@@ -115,7 +129,7 @@ class ContestManager {
    */
   async cancelOrphans() {
     const { rowCount } = await query(
-      "UPDATE history SET status = 'cancelled', ended_at = now() WHERE status = 'live' AND device_mode = 'multi'",
+      "UPDATE history SET status = 'cancelled', ended_at = now(), end_reason = 'auto_ended' WHERE status = 'live' AND device_mode = 'multi'",
     );
     return rowCount;
   }

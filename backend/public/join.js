@@ -1,4 +1,4 @@
-/* BrainBlitz player page. Protocol: SOCKETS.md (player:join, player:rejoin, answer:submit and the events the server sends). */
+/* Medhavega player page. Protocol: SOCKETS.md (player:join, player:rejoin, answer:submit and the events the server sends). */
 (function () {
   'use strict';
 
@@ -236,6 +236,22 @@
   function saveToken(t) { try { localStorage.setItem(TOKEN_KEY, t); } catch (e) { /* storage unavailable */ } }
   function clearToken() { try { localStorage.removeItem(TOKEN_KEY); } catch (e) { /* storage unavailable */ } }
 
+  /* A random id kept in this browser so the organiser's reports can count different and returning players
+     (names can repeat). It holds no personal data. If storage is blocked, no id is sent. */
+  var DEVICE_KEY = 'bb_device_id';
+  function deviceId() {
+    try {
+      var id = localStorage.getItem(DEVICE_KEY);
+      if (id && /^[A-Za-z0-9_-]{8,64}$/.test(id)) return id;
+      var bytes = new Uint8Array(16);
+      (window.crypto || window.msCrypto).getRandomValues(bytes);
+      id = '';
+      for (var i = 0; i < bytes.length; i++) id += (bytes[i] % 36).toString(36);
+      localStorage.setItem(DEVICE_KEY, id);
+      return id;
+    } catch (e) { return null; }
+  }
+
   /* ---------- socket ---------- */
   function connect() {
     if (socket) return socket;
@@ -389,13 +405,17 @@
     paintTeam(team);
 
     var payload = { code: code, name: name, pin: pin };
+    var device = deviceId();
+    if (device) payload.deviceId = device;
     if (chosen) payload.team = chosen;
 
     // An older server may not know "team" yet. If it refuses the field, join without it.
     send('player:join', payload)
       .catch(function (error) {
         if (error && error.code === 'VALIDATION' && payload.team) {
-          return send('player:join', { code: code, name: name, pin: pin });
+          var retry = { code: code, name: name, pin: pin };
+          if (device) retry.deviceId = device;
+          return send('player:join', retry);
         }
         throw error;
       })

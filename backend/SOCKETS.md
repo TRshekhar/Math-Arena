@@ -138,7 +138,7 @@ All require a logged-in organizer. The contest must be open (`admin:open`) and o
 
 | Event | Payload | Ack `data` |
 |---|---|---|
-| `player:join` | `{ code, name, pin }` | `{ requestId, status: "pending", contest: publicInfo }` |
+| `player:join` | `{ code, name, pin, deviceId? }` – `deviceId`: random id kept in the browser (8–64 of `A-Za-z0-9_-`), saved with the participant to count unique and returning contestants | `{ requestId, status: "pending", contest: publicInfo }` |
 | `player:rejoin` | `{ token }` | `{ contestId, state }`, or `{ ended: true, resultsUrl }` if the contest has finished |
 | `answer:submit` | `{ questionIndex, answer }` | `{ accepted: true, questionIndex }` |
 | `hand:raise` | `{ message? }` (max `HAND_MESSAGE_MAX` chars, extra spaces trimmed) | `{ hand }` – raising again while up only updates the message |

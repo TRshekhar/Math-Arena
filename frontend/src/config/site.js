@@ -1,5 +1,5 @@
 /*
-  CENTRAL MANAGEMENT: the single source of truth for facts about BrainBlitz.
+  CENTRAL MANAGEMENT: the single source of truth for facts about Medhavega.
   Edit values here and every page, the footer, the sign up form and the
   Terms and Privacy text update together.
 
@@ -8,7 +8,7 @@
 */
 export const site = {
   brand: {
-    name: 'BrainBlitz',
+    name: 'Medhavega',
     tagline: 'Live quiz contests.',
   },
 
@@ -22,16 +22,17 @@ export const site = {
   country: 'India',
 
   contact: {
-    supportEmail: '', // REQUIRED before launch
-    privacyEmail: '', // REQUIRED before launch
+    supportEmail: 'omprakashshekhar2@gmail.com',
+    privacyEmail: 'omprakashshekhar2@gmail.com',
+    phone: '+919060146570',
     postalAddress: '', // optional: for formal notices if required
   },
 
   legal: {
-    effectiveDate: '', // REQUIRED, format YYYY-MM-DD
-    lastUpdated: '', // REQUIRED, format YYYY-MM-DD
+    effectiveDate: '2026-12-16', // format YYYY-MM-DD
+    lastUpdated: '2026-12-16', // format YYYY-MM-DD
     // Saved with each sign up. Change it whenever Terms or Privacy change.
-    version: '2026-draft-1',
+    version: '2026-12-16',
   },
 
   // Desktop app downloads. An empty link shows "Coming soon".
@@ -54,6 +55,7 @@ export const site = {
 export const requiredFields = [
   'contact.supportEmail',
   'contact.privacyEmail',
+  'contact.phone',
   'legal.effectiveDate',
   'legal.lastUpdated',
 ];

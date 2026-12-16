@@ -24,8 +24,9 @@ export const ROUTES = {
   arena: '/arena',
 
   admin: '/admin',
-  adminUsers: '/admin/users',
-  adminContests: '/admin/contests',
-  adminLevels: '/admin/levels',
-  adminAudit: '/admin/audit',
+  adminFunnel: '/admin/funnel',
+  adminContestants: '/admin/contestants',
+  adminHealth: '/admin/health',
+  adminErrors: '/admin/errors',
+  adminLive: '/admin/live',
 };
