@@ -3,6 +3,7 @@
 const { env } = require('../config/env');
 const { query } = require('../db/pool');
 const { AppError } = require('../utils/AppError');
+const images = require('../modules/images/images.service');
 const { VersusContest } = require('./VersusContest');
 const { TestContest } = require('./TestContest');
 
@@ -104,7 +105,12 @@ class ContestManager {
         WHERE hq.contest_id = $1 ORDER BY hq.position`,
       [contestId],
     );
+    const imgs = await images.loadForHistory(contestId);
     return rows.map((r) => ({
+      image: imgs.get(r.question_id)?.Q ?? null,
+      optionImages: r.question_type === 'mcq'
+        ? Object.fromEntries(['A', 'B', 'C', 'D'].map((k) => [k, imgs.get(r.question_id)?.[k] ?? null]))
+        : null,
       id: r.question_id,
       position: r.position,
       type: r.question_type,

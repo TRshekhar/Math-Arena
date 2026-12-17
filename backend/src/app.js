@@ -21,6 +21,12 @@ const screenRoutes = require('./modules/screen/screen.routes');
 const trackRoutes = require('./modules/track/track.routes');
 const { createAdminRouter } = require('./modules/admin/admin.routes');
 const { requestMetrics } = require('./middleware/requestMetrics');
+const imageStorage = require('./modules/images/storage');
+
+// Pictures may be served from another address (R2): the pages served here must be allowed to show them.
+const imageOrigin = (() => {
+  try { return env.IMAGE_PUBLIC_BASE_URL ? new URL(env.IMAGE_PUBLIC_BASE_URL).origin : null; } catch { return null; }
+})();
 
 const here = __dirname;
 const publicDir = path.resolve(here, '../public');
@@ -37,7 +43,13 @@ function createApp({ liveStats } = {}) {
     crossOriginResourcePolicy: { policy: 'cross-origin' },
     // Helmet's default CSP adds `upgrade-insecure-requests`, which makes browsers load the page's
     // scripts and styles over https. On a plain-http LAN (a classroom, 192.168.x.x) that breaks /join.
-    contentSecurityPolicy: { useDefaults: true, directives: { 'upgrade-insecure-requests': null } },
+    contentSecurityPolicy: {
+      useDefaults: true,
+      directives: {
+        'upgrade-insecure-requests': null,
+        ...(imageOrigin ? { 'img-src': ["'self'", 'data:', imageOrigin] } : {}),
+      },
+    },
   }));
   app.use(cors({ origin: env.CORS_ORIGIN, credentials: true }));
   app.use(compression());
@@ -54,6 +66,14 @@ function createApp({ liveStats } = {}) {
       res.status(503).json({ status: 'database_unreachable' });
     }
   });
+
+  // ---- question pictures (local driver only; with R2 the bucket serves them) -----
+  if (env.IMAGE_STORAGE === 'local') {
+    app.use('/media', express.static(imageStorage.localRoot, {
+      index: false, maxAge: '365d', immutable: true,
+      setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+    }));
+  }
 
   // ---- static pages served to players ---------------------------------------
   app.use('/static', express.static(publicDir, { maxAge: env.IS_PROD ? '1h' : 0 }));

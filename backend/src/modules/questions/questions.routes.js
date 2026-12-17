@@ -4,9 +4,13 @@ const { asyncHandler, ok } = require('../../utils/asyncHandler');
 const { validate } = require('../../middleware/validate');
 const { requireAuth } = require('../../middleware/auth');
 const svc = require('./questions.service');
+const imagesRoutes = require('../images/images.routes');
 
 const router = Router();
 router.use(requireAuth);
+
+// Picture upload, usage and delete. Must be declared before '/:id'
+router.use('/images', imagesRoutes);
 
 const idParam = z.object({ id: z.coerce.number().int().positive() });
 

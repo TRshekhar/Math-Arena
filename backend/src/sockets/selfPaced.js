@@ -75,6 +75,8 @@ module.exports = {
       index, number: index + 1, total: this.questions.length,
       id: Q.id, type: Q.type, text: Q.text,
       options: Q.type === 'mcq' ? Q.options : null,
+      image: Q.image ?? null,
+      optionImages: Q.type === 'mcq' ? Q.optionImages ?? null : null,
       category: Q.category, difficulty: Q.difficulty,
       ...(forAdmin ? { correctAnswer: Q.correct } : {}),
     }));

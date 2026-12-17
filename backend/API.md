@@ -170,6 +170,50 @@ Only for already soft-deleted questions. Response 200 `data`: `{ "message": "Que
 
 ---
 
+### 3a. Question images 🔒
+
+Questions can carry a picture, and each MCQ option can carry one too. Question text and option text stay required;
+the picture is an addition. Alt text is optional.
+
+Two steps: upload the picture, then send its `imageId` with the question.
+
+| Method and path | Purpose |
+|---|---|
+| `POST /api/questions/images` | Upload one picture. `multipart/form-data`, field `image`. Returns `201 { imageId, url, alt: null, width, height }`. |
+| `GET /api/questions/images/usage` | `{ count, usedBytes, quotaBytes, maxFileBytes, maxDimension }` for the logged-in user. |
+| `DELETE /api/questions/images/:imageId` | Frees space. `409 IN_USE` if a question or a contest still uses it. |
+
+Rules (all set in `.env`): JPEG, PNG or WebP only, up to `QUESTION_IMAGE_MAX_BYTES` (2 MB) per file, `IMAGE_QUOTA_BYTES_PER_USER`
+(100 MB) per user, `IMAGE_UPLOAD_RATE_LIMIT_PER_MINUTE` uploads per minute. The server decodes the file, turns it upright,
+shrinks it to `QUESTION_IMAGE_MAX_DIMENSION` px, removes camera/GPS data and stores it as WebP. Uploading the same picture again returns the
+same `imageId` and uses no extra space. Errors: `400 BAD_IMAGE`, `413 IMAGE_TOO_LARGE`, `415 UNSUPPORTED_IMAGE`,
+`403 IMAGE_QUOTA` (with `details.usedBytes`, `details.quotaBytes`), `429 RATE_LIMITED`.
+
+Attach pictures with `POST` / `PATCH /api/questions`:
+
+```json
+{
+  "questionText": "Which flag is shown here?",
+  "questionType": "mcq",
+  "options": { "A": "Red", "B": "Green", "C": "Blue", "D": "Grey" },
+  "correctAnswer": "B",
+  "image": { "imageId": 12, "alt": "A big red square" },
+  "optionImages": { "A": { "imageId": 12 }, "B": { "imageId": 13, "alt": "green" } }
+}
+```
+
+- Leave `image` or an option out = unchanged. `null` = remove. `optionImages: null` removes all four. A `PATCH` with only `optionImages: { "B": null }` changes just B.
+- Only your own images can be attached (`400 BAD_IMAGE` otherwise). `alt` is at most `IMAGE_ALT_MAX_LENGTH` (200) characters.
+- Subjective questions have no option pictures; switching a question to subjective drops them.
+- Every question in replies (`GET /api/questions`, `/:id`, contest details, `GET /api/history/:id`) has
+  `image: { imageId, url, alt, width, height } | null` and `optionImages: { A, B, C, D } | null` (each an image or `null`).
+  So a client can send back what it received.
+- Restoring a deleted question by re-uploading it keeps its old pictures unless you send new ones.
+- A contest keeps its own copy of the pictures when it is created, like it does for the text. A contest that is still `scheduled` follows later edits;
+  once it is opened, started or finished it never changes. A picture used by a contest is never deleted.
+- Unused uploads (not attached to any question or contest) are deleted after `IMAGE_ORPHAN_GRACE_HOURS` (24) by the maintenance job.
+- `url` is absolute when `IMAGE_PUBLIC_BASE_URL` is set (always the case with R2). With the local driver and no base URL it is relative (`/media/...`), so a separate frontend must prefix its API address.
+
 ## 4. Contests — `/api/contests` 🔒
 
 Contests are rows in the `history` table. A contest is "open" while it is scheduled or live.

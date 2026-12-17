@@ -136,6 +136,23 @@ const schema = z.object({
   ENABLE_MAINTENANCE_JOBS: bool(true),
   MAINTENANCE_INTERVAL_HOURS: num(24, { min: 1 }),
   PARTITIONS_MONTHS_AHEAD: num(3, { min: 1, max: 24 }),
+
+  // Question images
+  IMAGE_STORAGE: z.preprocess(blank, z.enum(['local', 'r2']).default('local')),
+  IMAGE_PUBLIC_BASE_URL: str(''),                         // where browsers load images from (R2 public domain); local: http://localhost:PORT/media
+  IMAGE_LOCAL_DIR: str('uploads'),                        // local driver only (relative to backend/)
+  R2_ACCOUNT_ID: str(''),
+  R2_ACCESS_KEY_ID: str(''),
+  R2_SECRET_ACCESS_KEY: str(''),
+  R2_BUCKET: str(''),
+  QUESTION_IMAGE_MAX_BYTES: num(2097152, { min: 10240 }),         // largest file a user may upload (2 MB)
+  QUESTION_IMAGE_MAX_DIMENSION: num(1600, { min: 200, max: 4000 }), // longest side after resizing, in px
+  QUESTION_IMAGE_MAX_PIXELS: num(40000000, { min: 1000000 }),     // refuse huge pictures before decoding them
+  QUESTION_IMAGE_WEBP_QUALITY: num(82, { min: 40, max: 100 }),
+  IMAGE_ALT_MAX_LENGTH: num(200, { min: 20, max: 500 }),
+  IMAGE_QUOTA_BYTES_PER_USER: num(104857600, { min: 1048576 }),   // 100 MB per user
+  IMAGE_UPLOAD_RATE_LIMIT_PER_MINUTE: num(20, { min: 1 }),
+  IMAGE_ORPHAN_GRACE_HOURS: num(24, { min: 1 }),                  // an unused upload is deleted after this long
 });
 
 const parsed = schema.safeParse(process.env);
@@ -161,6 +178,11 @@ const fatal = (msg) => {
 };
 if (env.QUESTION_TIME_MIN_SECONDS > env.QUESTION_TIME_MAX_SECONDS) {
   fatal('QUESTION_TIME_MIN_SECONDS must be <= QUESTION_TIME_MAX_SECONDS');
+}
+if (env.IMAGE_STORAGE === 'r2') {
+  for (const k of ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_BUCKET', 'IMAGE_PUBLIC_BASE_URL']) {
+    if (!env[k]) fatal(`${k} is required when IMAGE_STORAGE=r2`);
+  }
 }
 if (env.PIN_MIN_LENGTH > env.PIN_MAX_LENGTH) fatal('PIN_MIN_LENGTH must be <= PIN_MAX_LENGTH');
 if (env.PARTICIPANT_NAME_MIN > env.PARTICIPANT_NAME_MAX) fatal('PARTICIPANT_NAME_MIN must be <= PARTICIPANT_NAME_MAX');

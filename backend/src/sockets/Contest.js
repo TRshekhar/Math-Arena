@@ -812,6 +812,8 @@ class Contest {
       type: Q.type,                                  // 'mcq' -> options, 'subjective' -> input field
       text: Q.text,
       options: Q.type === 'mcq' ? Q.options : null,
+      image: Q.image ?? null,                          // { imageId, url, alt, width, height } or null
+      optionImages: Q.type === 'mcq' ? Q.optionImages ?? null : null,   // { A, B, C, D } each an image or null
       category: Q.category,
       difficulty: Q.difficulty,
       startedAt: q.startedAt,

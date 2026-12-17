@@ -2,6 +2,7 @@ const crypto = require('node:crypto');
 const { env } = require('../../config/env');
 const { query, withTransaction } = require('../../db/pool');
 const { recordEventSafe } = require('../track/events');
+const images = require('../images/images.service');
 const { AppError } = require('../../utils/AppError');
 const { hashPassword } = require('../../utils/password');
 const { normalizeSettings, capacityOf } = require('./settings');
@@ -64,7 +65,10 @@ async function insertQuestions(db, contestId, ids) {
        JOIN questions q ON q.question_id = t.qid`,
     [contestId, ids],
   );
+  await images.snapshot(db, contestId, ids);
 }
+
+const optionImagesOf = (m = {}) => ({ A: m.A ?? null, B: m.B ?? null, C: m.C ?? null, D: m.D ?? null });
 
 async function loadQuestions(contestId) {
   const { rows } = await query(
@@ -73,6 +77,7 @@ async function loadQuestions(contestId) {
       WHERE hq.contest_id = $1 ORDER BY hq.position`,
     [contestId],
   );
+  const imgs = await images.loadForHistory(contestId);
   return rows.map((r) => ({
     position: r.position,
     questionId: r.question_id,
@@ -80,6 +85,8 @@ async function loadQuestions(contestId) {
     questionType: r.question_type,
     difficulty: r.difficulty,
     timeLimitSeconds: r.time_limit_seconds,
+    image: imgs.get(r.question_id)?.Q ?? null,
+    optionImages: r.question_type === 'mcq' ? optionImagesOf(imgs.get(r.question_id)) : null,
   }));
 }
 

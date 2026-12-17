@@ -56,6 +56,14 @@ async function runOnce() {
     console.error('[maintenance] analytics retention:', err.message);
   }
 
+  // 2d. Delete uploaded pictures that no question and no contest uses any more.
+  try {
+    const removed = await require('../modules/images/images.service').sweepOrphans();
+    if (removed) console.log(`[maintenance] removed ${removed} unused image(s)`);
+  } catch (err) {
+    console.error('[maintenance] images:', err.message);
+  }
+
   // 3. Re-measure the "ideal answer time" of questions used in recently finished contests.
   try {
     const { rows } = await query(

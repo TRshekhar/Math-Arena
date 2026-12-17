@@ -48,6 +48,13 @@ lobby → countdown → question → review → (next question: countdown/questi
 | `review` | Correct answer + leaderboard shown for `RESULT_PAUSE_SECONDS`, then auto-advance (if `autoAdvance`) or wait for `admin:next`. |
 | `ended` | Results link sent. The in-memory contest is destroyed after `CONTEST_CLEANUP_SECONDS`. |
 
+### Pictures in questions
+
+`question:show` (organizer and players) and every question in `test:state` carry two extra fields:
+`image` (`{ imageId, url, alt, width, height }` or `null`) and `optionImages` (`{ A, B, C, D }`, each an image or `null`; `null` for subjective questions).
+Use `width` and `height` to reserve space so the layout does not jump. Load the next question's picture in advance (for a self-paced test, all of them when `test:state` arrives),
+because the timer does not wait for slow downloads. The images come from `IMAGE_PUBLIC_BASE_URL`, which the join page's content policy allows.
+
 ### Hand raise
 
 Each player has at most one hand entry per contest (their latest). The entry is kept after the hand goes down, with its state changed, so the organizer can see who raised a hand and that they lowered it:

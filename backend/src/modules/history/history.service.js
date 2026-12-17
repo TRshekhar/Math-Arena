@@ -1,4 +1,5 @@
 const { query, contestMonth } = require('../../db/pool');
+const images = require('../images/images.service');
 const { AppError } = require('../../utils/AppError');
 const { buildResults } = require('../results/results.service');
 
@@ -69,7 +70,7 @@ async function getHistory(userId, id) {
   };
   // Single-screen contests keep only the summary (title, times, team names, winner).
   if (row.device_mode === 'single') return { contest: summary, results: null, questions: [] };
-  const [results, questions] = await Promise.all([
+  const [results, questions, imgs] = await Promise.all([
     buildResults(id),
     query(
       `SELECT hq.position, hq.question_id, hq.question_text, hq.question_type,
@@ -86,6 +87,7 @@ async function getHistory(userId, id) {
         ORDER BY hq.position`,
       [id, contestMonth(row.started_at)],
     ),
+    images.loadForHistory(id),
   ]);
 
   return {
@@ -96,6 +98,10 @@ async function getHistory(userId, id) {
       questionId: q.question_id,
       questionText: q.question_text,
       questionType: q.question_type,
+      image: imgs.get(q.question_id)?.Q ?? null,
+      optionImages: q.question_type === 'mcq'
+        ? Object.fromEntries(['A', 'B', 'C', 'D'].map((k) => [k, imgs.get(q.question_id)?.[k] ?? null]))
+        : null,
       defaultTimeSeconds: q.default_time_seconds,
       extendedSeconds: q.extended_seconds,
       extensionCount: q.extension_count,
